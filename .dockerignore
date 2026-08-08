@@ -1,0 +1,15 @@
+.git
+.github
+.idea
+.vscode
+build
+data
+dnslog.db
+dnslog.db-*
+*.log
+*.exe
+*.zip
+*.md
+!README.md
+cmd/verify_alerts
+images/demo.png
