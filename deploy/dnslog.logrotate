@@ -1,0 +1,9 @@
+/var/log/dnslog/service.log {
+    daily
+    rotate 6
+    maxage 7
+    compress
+    missingok
+    ifempty
+    copytruncate
+}

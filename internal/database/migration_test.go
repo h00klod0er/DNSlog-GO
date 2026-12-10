@@ -14,6 +14,13 @@ func TestRunMigrationsFromLegacyNotificationSchema(t *testing.T) {
 	}
 	db.SetMaxOpenConns(1)
 	defer db.Close()
+	if _, err := db.Exec(`CREATE TABLE dns_records (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		query_name TEXT NOT NULL,
+		created_at INTEGER NOT NULL
+	)`); err != nil {
+		t.Fatal(err)
+	}
 
 	_, err = db.Exec(`CREATE TABLE notification_configs (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,

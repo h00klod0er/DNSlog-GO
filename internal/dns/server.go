@@ -79,6 +79,7 @@ func ListingDnsServer() {
 		}
 	}
 
+	workers := make(chan struct{}, 64)
 	for {
 		buf := make([]byte, 512)
 		n, addr, err := conn.ReadFromUDP(buf)
@@ -91,12 +92,16 @@ func ListingDnsServer() {
 			logger.Logger.Error("DNS unpack error", zap.Error(err))
 			continue
 		}
-		go serverDNS(addr, conn, msg)
+		workers <- struct{}{}
+		go func() {
+			defer func() { <-workers }()
+			serverDNS(addr, conn, msg)
+		}()
 	}
 }
 
 func serverDNS(addr *net.UDPAddr, conn *net.UDPConn, msg dnsmessage.Message) {
-	logger.Logger.Info("Processing DNS request",
+	logger.Logger.Debug("Processing DNS request",
 		zap.String("from", addr.String()),
 		zap.Int("questions", len(msg.Questions)),
 		zap.Uint16("id", msg.ID))
@@ -112,74 +117,68 @@ func serverDNS(addr *net.UDPAddr, conn *net.UDPConn, msg dnsmessage.Message) {
 		resource     dnsmessage.Resource
 	)
 
-	logger.Logger.Info("DNS query details",
+	logger.Logger.Debug("DNS query details",
 		zap.String("query_name", queryNameStr),
 		zap.String("query_type", queryType.String()),
 		zap.Uint16("id", msg.ID))
 
+	// This is an authoritative server, not a recursive resolver. Delegated
+	// resolvers must be able to identify answers for our configured zones.
+	msg.Authoritative = database.IsValidDomain(queryNameStr)
+	msg.RecursionAvailable = false
 	//过滤非绑定域名请求 - 支持多域名
-	if database.IsValidDomain(queryNameStr) {
-		// 从查询域名中提取用户信息
-		var queryDomain []string
-		allDomains, err := database.GetEnabledDomains()
-		if err != nil {
-			logger.Logger.Error("Failed to get enabled domains", zap.Error(err))
+	if msg.Authoritative {
+		user := "admin"
+		IpLocation, _ := ipwry.Query(addr.IP.String())
+
+		// 根据实际查询类型设置记录类型
+		var recordType string
+		switch queryType {
+		case dnsmessage.TypeA:
+			recordType = "A"
+		case dnsmessage.TypeAAAA:
+			recordType = "AAAA"
+		case dnsmessage.TypeTXT:
+			recordType = "TXT"
+		case dnsmessage.TypeCNAME:
+			recordType = "CNAME"
+		case dnsmessage.TypeMX:
+			recordType = "MX"
+		case dnsmessage.TypeNS:
+			recordType = "NS"
+		default:
+			recordType = queryType.String()
+		}
+
+		dnsInfo := model.DnsInfo{
+			Type:       recordType,
+			Subdomain:  queryNameStr[:len(queryNameStr)-1],
+			Ipaddress:  addr.IP.String(),
+			Time:       time.Now().Unix(),
+			IpLocation: IpLocation,
+		}
+		model.UserDnsDataMap.Set(user, dnsInfo)
+
+		// 同时保存到数据库
+		dbRecord := database.DnsRecord{
+			QueryName:  dnsInfo.Subdomain,
+			QueryType:  dnsInfo.Type,
+			ClientIP:   dnsInfo.Ipaddress,
+			IPLocation: dnsInfo.IpLocation,
+			UserToken:  user,
+			CreatedAt:  dnsInfo.Time,
+		}
+		if err := database.InsertDnsRecord(dbRecord); err != nil {
+			logger.Logger.Error("Failed to insert DNS record to database", zap.Error(err))
+		}
+	}
+
+	if msg.Authoritative && (queryType == dnsmessage.TypeNS || queryType == dnsmessage.TypeSOA) {
+		if answers := apexAnswers(queryName, queryType); len(answers) != 0 {
+			msg.Answers = answers
+			msg.Response = true
+			Response(addr, conn, msg)
 			return
-		}
-
-		// 找到匹配的域名并提取子域名
-		for _, domain := range allDomains {
-			if strings.Contains(queryNameStr, domain) {
-				queryDomain = strings.Split(strings.Replace(queryNameStr, fmt.Sprintf(".%s.", domain), "", 1), ".")
-				break
-			}
-		}
-
-		if len(queryDomain) > 0 {
-			// 使用默认用户token，不再基于域名映射
-			user := "admin"
-			IpLocation, _ := ipwry.Query(addr.IP.String())
-
-			// 根据实际查询类型设置记录类型
-			var recordType string
-			switch queryType {
-			case dnsmessage.TypeA:
-				recordType = "A"
-			case dnsmessage.TypeAAAA:
-				recordType = "AAAA"
-			case dnsmessage.TypeTXT:
-				recordType = "TXT"
-			case dnsmessage.TypeCNAME:
-				recordType = "CNAME"
-			case dnsmessage.TypeMX:
-				recordType = "MX"
-			case dnsmessage.TypeNS:
-				recordType = "NS"
-			default:
-				recordType = queryType.String()
-			}
-
-			dnsInfo := model.DnsInfo{
-				Type:       recordType,
-				Subdomain:  queryNameStr[:len(queryNameStr)-1],
-				Ipaddress:  addr.IP.String(),
-				Time:       time.Now().Unix(),
-				IpLocation: IpLocation,
-			}
-			model.UserDnsDataMap.Set(user, dnsInfo)
-
-			// 同时保存到数据库
-			dbRecord := database.DnsRecord{
-				QueryName:  dnsInfo.Subdomain,
-				QueryType:  dnsInfo.Type,
-				ClientIP:   dnsInfo.Ipaddress,
-				IPLocation: dnsInfo.IpLocation,
-				UserToken:  user,
-				CreatedAt:  dnsInfo.Time,
-			}
-			if err := database.InsertDnsRecord(dbRecord); err != nil {
-				logger.Logger.Error("Failed to insert DNS record to database", zap.Error(err))
-			}
 		}
 	}
 
@@ -189,7 +188,7 @@ func serverDNS(addr *net.UDPAddr, conn *net.UDPConn, msg dnsmessage.Message) {
 		var matchedKey string
 		DnsARecordMap.Range(func(key, value interface{}) bool {
 			keyStr := key.(string)
-			logger.Logger.Info("Checking DNS A record", zap.String("key", keyStr), zap.String("query", queryNameStr))
+			logger.Logger.Debug("Checking DNS A record", zap.String("key", keyStr), zap.String("query", queryNameStr))
 			if strings.HasSuffix(queryNameStr, keyStr) {
 				DnsValue = value.([4]byte)
 				matchedKey = keyStr
@@ -198,11 +197,11 @@ func serverDNS(addr *net.UDPAddr, conn *net.UDPConn, msg dnsmessage.Message) {
 			return true
 		})
 		if DnsValue != nil {
-			logger.Logger.Info("Found matching A record", zap.String("key", matchedKey), zap.String("query", queryNameStr))
+			logger.Logger.Debug("Found matching A record", zap.String("key", matchedKey), zap.String("query", queryNameStr))
 			resource = NewAResource(queryName, DnsValue.([4]byte))
 		} else {
 			// 没有找到精确匹配，尝试查询默认解析配置
-			logger.Logger.Info("No matching A record found, checking default resolution config", zap.String("query", queryNameStr))
+			logger.Logger.Debug("No matching A record found, checking default resolution config", zap.String("query", queryNameStr))
 
 			// 提取域名部分 - 从查询名称中提取根域名
 			var targetDomain string
@@ -212,7 +211,7 @@ func serverDNS(addr *net.UDPAddr, conn *net.UDPConn, msg dnsmessage.Message) {
 				targetDomain = strings.Join(queryParts[len(queryParts)-2:], ".")
 			}
 
-			logger.Logger.Info("Extracted domain for default config lookup", zap.String("domain", targetDomain))
+			logger.Logger.Debug("Extracted domain for default config lookup", zap.String("domain", targetDomain))
 
 			// 查询默认解析配置
 			defaultConfig, err := database.GetDefaultResolutionForDomain(targetDomain)
@@ -221,7 +220,7 @@ func serverDNS(addr *net.UDPAddr, conn *net.UDPConn, msg dnsmessage.Message) {
 				ip := net.ParseIP(defaultConfig.RecordValue)
 				if ip != nil && ip.To4() != nil {
 					ipBytes := ip.To4()
-					logger.Logger.Info("Using default resolution config",
+					logger.Logger.Debug("Using default resolution config",
 						zap.String("domain", targetDomain),
 						zap.String("ip", defaultConfig.RecordValue))
 					resource = NewAResource(queryName, [4]byte{ipBytes[0], ipBytes[1], ipBytes[2], ipBytes[3]})
@@ -231,7 +230,7 @@ func serverDNS(addr *net.UDPAddr, conn *net.UDPConn, msg dnsmessage.Message) {
 					resource = NewAResource(queryName, [4]byte{127, 0, 0, 1})
 				}
 			} else {
-				logger.Logger.Info("No default resolution config found, using fallback",
+				logger.Logger.Debug("No default resolution config found, using fallback",
 					zap.String("domain", targetDomain),
 					zap.Error(err))
 				resource = NewAResource(queryName, [4]byte{127, 0, 0, 1})
@@ -271,7 +270,7 @@ func serverDNS(addr *net.UDPAddr, conn *net.UDPConn, msg dnsmessage.Message) {
 		}
 	default:
 		// 对于不支持的查询类型，返回空响应而不是默认A记录
-		logger.Logger.Info("Unsupported query type, returning empty response",
+		logger.Logger.Debug("Unsupported query type, returning empty response",
 			zap.String("query_type", queryType.String()),
 			zap.String("query_name", queryNameStr))
 		// 直接返回，不添加任何答案
@@ -282,10 +281,34 @@ func serverDNS(addr *net.UDPAddr, conn *net.UDPConn, msg dnsmessage.Message) {
 
 	// send response
 	msg.Response = true
-	logger.Logger.Info("Before adding answer", zap.Int("existing_answers", len(msg.Answers)))
+	logger.Logger.Debug("Before adding answer", zap.Int("existing_answers", len(msg.Answers)))
 	msg.Answers = append(msg.Answers, resource)
-	logger.Logger.Info("After adding answer", zap.Int("total_answers", len(msg.Answers)))
+	logger.Logger.Debug("After adding answer", zap.Int("total_answers", len(msg.Answers)))
 	Response(addr, conn, msg)
+}
+
+// Return the child zone's own delegation records at its apex.
+func apexAnswers(zone dnsmessage.Name, typ dnsmessage.Type) []dnsmessage.Resource {
+	key := strings.TrimSuffix(zone.String(), ".")
+	header := dnsmessage.ResourceHeader{Name: zone, Class: dnsmessage.ClassINET, TTL: 300}
+	var answers []dnsmessage.Resource
+	for _, host := range config.Config.Dns.NameServers[key] {
+		server, err := dnsmessage.NewName(strings.TrimSuffix(host, ".") + ".")
+		if err != nil || server.String() == "." {
+			continue
+		}
+		if typ == dnsmessage.TypeSOA {
+			mailbox, err := dnsmessage.NewName("hostmaster." + zone.String())
+			if err != nil {
+				return nil
+			}
+			return []dnsmessage.Resource{{Header: header, Body: &dnsmessage.SOAResource{
+				NS: server, MBox: mailbox, Serial: 1, Refresh: 3600, Retry: 600, Expire: 86400, MinTTL: 60,
+			}}}
+		}
+		answers = append(answers, dnsmessage.Resource{Header: header, Body: &dnsmessage.NSResource{NS: server}})
+	}
+	return answers
 }
 
 func Response(addr *net.UDPAddr, conn *net.UDPConn, msg dnsmessage.Message) {

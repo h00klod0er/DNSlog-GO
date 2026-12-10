@@ -45,6 +45,7 @@ func (c BasicAuthConfig) Enabled() bool {
 }
 
 type DnsConfig struct {
+	NameServers map[string][]string `yaml:"nameServers"`
 	// 废弃配置文件中的域名配置，现在从数据库读取
 	// Domain  string            `yaml:"domain"`  // 已废弃
 	// Domains []string          `yaml:"domains"` // 已废弃

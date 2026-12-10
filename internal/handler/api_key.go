@@ -107,7 +107,7 @@ func QueryDNSRecordsByAPIKey(c *gin.Context) {
 	if pageSize < 1 || pageSize > 100 {
 		pageSize = 20
 	}
-	result, err := database.GetDNSRecordsForAPI(page, pageSize, domain, c.Query("query"))
+	result, err := database.GetDNSRecordsForAPI(c.Request.Context(), page, pageSize, domain, c.Query("query"))
 	if err != nil {
 		if strings.Contains(err.Error(), "does not belong") {
 			c.JSON(http.StatusBadRequest, Response{Code: http.StatusBadRequest, Msg: err.Error()})

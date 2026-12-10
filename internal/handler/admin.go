@@ -401,7 +401,7 @@ func GetDnsRecords(c *gin.Context) {
 	}
 
 	// 使用分页查询
-	result, err := database.GetDnsRecordsWithPagination(page, pageSize, domain)
+	result, err := database.GetDnsRecordsWithPagination(c.Request.Context(), page, pageSize, domain)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, Response{
 			Code: http.StatusInternalServerError,

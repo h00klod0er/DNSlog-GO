@@ -1,0 +1,7 @@
+[Unit]
+Description=Prune expired DNSLog records
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/dnsnew
+ExecStart=/usr/bin/python3 /root/dnsnew/dnslog_maintenance.py /root/dnsnew/dnslog.db

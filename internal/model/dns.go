@@ -26,33 +26,48 @@ type NotificationConfig struct {
 
 var UserDnsDataMap = &userDnsDataMap{}
 
+const recentDNSLimit = 4096
+
+type dnsHistory struct {
+	items []DnsInfo
+	next  int
+}
 type userDnsDataMap struct {
-	userDnsData sync.Map
-	Mu          sync.Mutex
+	mu    sync.Mutex
+	users map[string]*dnsHistory
 }
 
 func (u *userDnsDataMap) Get(token string) []DnsInfo {
-	value, ok := u.userDnsData.Load(token)
-	if ok {
-		return value.([]DnsInfo)
-	} else {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	h := u.users[token]
+	if h == nil {
 		return []DnsInfo{}
 	}
+	out := make([]DnsInfo, 0, len(h.items))
+	out = append(out, h.items[h.next:]...)
+	return append(out, h.items[:h.next]...)
 }
-
 func (u *userDnsDataMap) Set(token string, data DnsInfo) {
-	u.Mu.Lock()
-	defer u.Mu.Unlock()
-	value, ok := u.userDnsData.Load(token)
-	if ok {
-		u.userDnsData.Store(token, append(value.([]DnsInfo), data))
-	} else {
-		u.userDnsData.Store(token, []DnsInfo{data})
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.users == nil {
+		u.users = make(map[string]*dnsHistory)
 	}
+	h := u.users[token]
+	if h == nil {
+		h = &dnsHistory{}
+		u.users[token] = h
+	}
+	if len(h.items) < recentDNSLimit {
+		h.items = append(h.items, data)
+		return
+	}
+	h.items[h.next] = data
+	h.next = (h.next + 1) % recentDNSLimit
 }
-
 func (u *userDnsDataMap) Clear(token string) {
-	u.Mu.Lock()
-	defer u.Mu.Unlock()
-	u.userDnsData.Delete(token)
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	delete(u.users, token)
 }

@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"strings"
@@ -59,7 +60,11 @@ func GetEnabledAPIKeyByHash(hash string) (*APIKey, error) {
 		}
 		return nil, err
 	}
-	_, _ = DB.Exec("UPDATE api_keys SET last_used_at = ? WHERE id = ?", time.Now().Unix(), key.ID)
+	// The timestamp is informational; avoid a write for every poll in the same second.
+	now := time.Now().Unix()
+	if key.LastUsedAt < now {
+		_, _ = DB.Exec("UPDATE api_keys SET last_used_at = ? WHERE id = ? AND last_used_at < ?", now, key.ID, now)
+	}
 	return &key, nil
 }
 
@@ -100,26 +105,43 @@ func IsEnabledDomain(domain string) (bool, error) {
 	return count > 0, err
 }
 
-func GetDNSRecordsForAPI(page, pageSize int, domain, queryName string) (*PaginationResult, error) {
+// SQLite can use a per-zone partial index when the predicate matches its
+// definition. Only DNS label characters are ever embedded in the statement.
+func dnsZoneFilter(domain string) (string, []interface{}) {
+	const name = "LOWER(RTRIM(query_name, '.'))"
+	if domain != "" && len(domain) <= 253 && strings.Trim(domain, "abcdefghijklmnopqrstuvwxyz0123456789-_.") == "" {
+		return "WHERE (" + name + " = '" + domain + "' OR " + name + " GLOB '*." + domain + "')", nil
+	}
+	return "WHERE (" + name + " = ? OR substr(" + name + ", -length(?)) = ?)", []interface{}{domain, "." + domain, "." + domain}
+}
+
+func GetDNSRecordsForAPI(ctx context.Context, page, pageSize int, domain, queryName string) (*PaginationResult, error) {
 	domain = strings.Trim(strings.ToLower(strings.TrimSpace(domain)), ".")
 	queryName = strings.Trim(strings.ToLower(strings.TrimSpace(queryName)), ".")
-	where := "WHERE (LOWER(RTRIM(query_name, '.')) = ? OR LOWER(RTRIM(query_name, '.')) LIKE ?)"
-	args := []interface{}{domain, "%." + domain}
+	where, args := dnsZoneFilter(domain)
+	conn := listConnection()
 	if queryName != "" {
+		conn = DB
 		if queryName != domain && !strings.HasSuffix(queryName, "."+domain) {
 			return nil, fmt.Errorf("query does not belong to domain")
 		}
-		where += " AND LOWER(RTRIM(query_name, '.')) = ?"
-		args = append(args, queryName)
+		// The boundary check above already guarantees domain membership. A single
+		// equality lets SQLite use the normalized-name index without a suffix scan.
+		where = "WHERE LOWER(RTRIM(query_name, '.')) = ?"
+		args = []interface{}{queryName}
 	}
 
-	var total int64
-	if err := DB.QueryRow("SELECT COUNT(*) FROM dns_records "+where, args...).Scan(&total); err != nil {
+	countZone := domain
+	if queryName != "" {
+		countZone = ""
+	}
+	total, err := dnsHistoryCount(ctx, conn, countZone, where, args)
+	if err != nil {
 		return nil, err
 	}
 	meta := newPaginationMeta(page, pageSize, total)
 	queryArgs := append(append([]interface{}{}, args...), pageSize, (meta.Page-1)*pageSize)
-	rows, err := DB.Query(`SELECT id, query_name, query_type, client_ip, COALESCE(ip_location, ''), COALESCE(user_token, ''), created_at
+	rows, err := conn.QueryContext(ctx, `SELECT id, query_name, query_type, client_ip, COALESCE(ip_location, ''), COALESCE(user_token, ''), created_at
 		FROM dns_records `+where+` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, queryArgs...)
 	if err != nil {
 		return nil, err

@@ -26,7 +26,8 @@ func APIKeyAuth() gin.HandlerFunc {
 		sum := sha256.Sum256([]byte(apiKey))
 		key, err := database.GetEnabledAPIKeyByHash(hex.EncodeToString(sum[:]))
 		if err != nil {
-			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"code": http.StatusInternalServerError, "msg": "API key validation failed"})
+			c.Header("Retry-After", "1")
+			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"code": http.StatusServiceUnavailable, "msg": "Authentication service temporarily unavailable; retry later"})
 			return
 		}
 		if key == nil {

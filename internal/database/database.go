@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -13,6 +14,15 @@ import (
 )
 
 var DB *sql.DB
+var listDB *sql.DB
+
+// List scans may traverse millions of rows. Keep them off the DNS writer.
+func listConnection() *sql.DB {
+	if listDB != nil {
+		return listDB
+	}
+	return DB
+}
 
 type DnsRecord struct {
 	ID         int    `json:"id"`
@@ -104,21 +114,47 @@ type MultiProtocolConfig struct {
 
 func InitDatabase() error {
 	var err error
-	DB, err = sql.Open("sqlite", "./dnslog.db")
+	DB, err = openDatabase("./dnslog.db")
 	if err != nil {
-		return fmt.Errorf("failed to open database: %v", err)
-	}
-
-	if err = DB.Ping(); err != nil {
-		return fmt.Errorf("failed to ping database: %v", err)
+		return err
 	}
 
 	if err = createTables(); err != nil {
+		_ = DB.Close()
 		return fmt.Errorf("failed to create tables: %v", err)
 	}
 
+	listDB, err = sql.Open("sqlite", "file:dnslog.db?mode=ro&_pragma=busy_timeout(5000)")
+	if err == nil {
+		listDB.SetMaxOpenConns(1)
+		err = listDB.Ping()
+	}
+	if err != nil {
+		if listDB != nil {
+			_ = listDB.Close()
+		}
+		_ = DB.Close()
+		return fmt.Errorf("open DNS history reader: %w", err)
+	}
 	log.Println("Database initialized successfully")
 	return nil
+}
+
+func openDatabase(path string) (*sql.DB, error) {
+	// SQLite has one writer. Serialize application access instead of letting
+	// independent pooled writers fail with SQLITE_BUSY. Keep these pragmas in
+	// the DSN so replacement connections receive the same settings.
+	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
+	if err != nil {
+		return nil, fmt.Errorf("failed to open database: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	if err := db.Ping(); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("failed to ping database: %w", err)
+	}
+	return db, nil
 }
 
 func createTables() error {
@@ -263,6 +299,8 @@ var schemaMigrations = []schemaMigration{
 	{Version: 1, Name: "notification_check_interval", Up: migrateNotificationCheckInterval},
 	{Version: 2, Name: "notification_selected_domains", Up: migrateNotificationSelectedDomains},
 	{Version: 3, Name: "api_keys", Up: migrateAPIKeys},
+	{Version: 4, Name: "dns_record_query_indexes", Up: migrateDNSRecordQueryIndexes},
+	{Version: 5, Name: "dns_zone_counts", Up: migrateZoneCounts},
 }
 
 // RunMigrations 对旧版数据库执行可重复、事务化的增量迁移。
@@ -361,6 +399,47 @@ func migrateAPIKeys(tx *sql.Tx) error {
 	return err
 }
 
+func migrateZoneCounts(tx *sql.Tx) error {
+	if _, err := tx.Exec("CREATE TABLE dns_zone_counts (zone TEXT PRIMARY KEY, total INTEGER NOT NULL)"); err != nil {
+		return err
+	}
+	for _, change := range []struct{ event, row, delta string }{
+		{"INSERT", "NEW", "+1"}, {"DELETE", "OLD", "-1"}, {"UPDATE OF query_name", "OLD", "-1"}, {"UPDATE OF query_name", "NEW", "+1"},
+	} {
+		name := "LOWER(RTRIM(" + change.row + ".query_name, '.'))"
+		id := strings.ToLower(strings.Fields(change.event)[0] + "_" + change.row)
+		_, err := tx.Exec("CREATE TRIGGER dns_zone_count_" + id + " AFTER " + change.event + " ON dns_records BEGIN UPDATE dns_zone_counts SET total = total " + change.delta + " WHERE " + name + " = zone OR " + name + " GLOB ('*.' || zone); END")
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func dnsHistoryCount(ctx context.Context, conn *sql.DB, zone, where string, args []interface{}) (int64, error) {
+	var total int64
+	if zone != "" {
+		err := conn.QueryRowContext(ctx, "SELECT total FROM dns_zone_counts WHERE zone=?", zone).Scan(&total)
+		if err != sql.ErrNoRows {
+			return total, err
+		}
+	}
+	err := conn.QueryRowContext(ctx, "SELECT COUNT(*) FROM dns_records "+where, args...).Scan(&total)
+	return total, err
+}
+
+func migrateDNSRecordQueryIndexes(tx *sql.Tx) error {
+	for _, statement := range []string{
+		`CREATE INDEX IF NOT EXISTS idx_dns_records_name_created ON dns_records (LOWER(RTRIM(query_name, '.')), created_at DESC, id DESC)`,
+		`CREATE INDEX IF NOT EXISTS idx_dns_records_created ON dns_records (created_at DESC, id DESC)`,
+	} {
+		if _, err := tx.Exec(statement); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func columnExists(tx *sql.Tx, table, column string) (bool, error) {
 	rows, err := tx.Query("PRAGMA table_info(" + table + ")")
 	if err != nil {
@@ -453,20 +532,17 @@ func newPaginationMeta(page, pageSize int, total int64) PaginationMeta {
 }
 
 // GetDnsRecordsWithPagination 分页获取DNS记录
-func GetDnsRecordsWithPagination(page, pageSize int, domain string) (*PaginationResult, error) {
+func GetDnsRecordsWithPagination(ctx context.Context, page, pageSize int, domain string) (*PaginationResult, error) {
 	// 构建查询条件
 	var whereClause string
 	var args []interface{}
 	if domain != "" {
 		domain = strings.Trim(strings.ToLower(domain), ".")
-		whereClause = "WHERE LOWER(RTRIM(query_name, '.')) = ? OR LOWER(RTRIM(query_name, '.')) LIKE ?"
-		args = append(args, domain, "%."+domain)
+		whereClause, args = dnsZoneFilter(domain)
 	}
 
 	// 获取总数
-	countQuery := "SELECT COUNT(*) FROM dns_records " + whereClause
-	var total int64
-	err := DB.QueryRow(countQuery, args...).Scan(&total)
+	total, err := dnsHistoryCount(ctx, listConnection(), domain, whereClause, args)
 	if err != nil {
 		return nil, err
 	}
@@ -479,7 +555,7 @@ func GetDnsRecordsWithPagination(page, pageSize int, domain string) (*Pagination
 				  FROM dns_records ` + whereClause + ` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
 	args = append(args, pageSize, offset)
 
-	rows, err := DB.Query(dataQuery, args...)
+	rows, err := listConnection().QueryContext(ctx, dataQuery, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -853,14 +929,14 @@ func ClearAllLDAPRecords() error {
 }
 
 // GetDnsRecordsBySubdomain 根据子域名查询DNS记录
-func GetDnsRecordsBySubdomain(subdomain string) ([]DnsRecord, error) {
+func GetDnsRecordsBySubdomain(ctx context.Context, subdomain string) ([]DnsRecord, error) {
 	query := `SELECT id, query_name, query_type, client_ip, ip_location, user_token, created_at 
 			  FROM dns_records WHERE query_name LIKE ? ORDER BY created_at DESC LIMIT 1000`
 
 	// 构建查询模式，支持通配符查询
 	searchPattern := "%" + subdomain + "%"
 
-	rows, err := DB.Query(query, searchPattern)
+	rows, err := listConnection().QueryContext(ctx, query, searchPattern)
 	if err != nil {
 		return nil, err
 	}
@@ -942,13 +1018,15 @@ func GetEnabledDomains() ([]string, error) {
 
 // IsValidDomain 检查域名是否在启用的域名列表中
 func IsValidDomain(queryDomain string) bool {
+	queryDomain = strings.Trim(strings.ToLower(strings.TrimSpace(queryDomain)), ".")
 	domains, err := GetEnabledDomains()
 	if err != nil {
 		return false
 	}
 
 	for _, domain := range domains {
-		if strings.Contains(queryDomain, domain) {
+		domain = strings.Trim(strings.ToLower(strings.TrimSpace(domain)), ".")
+		if domain != "" && (queryDomain == domain || strings.HasSuffix(queryDomain, "."+domain)) {
 			return true
 		}
 	}
@@ -1214,7 +1292,7 @@ func GetLDAPRecordsAfterTime(afterTime int64) ([]LDAPRecord, error) {
 // GetDnsRecordsAfterID 获取指定ID之后的DNS记录
 func GetDnsRecordsAfterID(lastID int64) ([]DnsRecord, error) {
 	query := `SELECT id, query_name, query_type, client_ip, ip_location, user_token, created_at 
-			  FROM dns_records WHERE id > ? ORDER BY id ASC`
+			  FROM dns_records WHERE id > ? ORDER BY id ASC LIMIT 512`
 	rows, err := DB.Query(query, lastID)
 	if err != nil {
 		return nil, err
@@ -1236,7 +1314,7 @@ func GetDnsRecordsAfterID(lastID int64) ([]DnsRecord, error) {
 
 func GetSSRFRecordsAfterID(lastID int64) ([]SSRFRecord, error) {
 	rows, err := DB.Query(`SELECT id, method, url, headers, body, client_ip, ip_location, user_token, created_at
-		FROM ssrf_records WHERE id > ? ORDER BY id ASC`, lastID)
+		FROM ssrf_records WHERE id > ? ORDER BY id ASC LIMIT 512`, lastID)
 	if err != nil {
 		return nil, err
 	}
@@ -1254,7 +1332,7 @@ func GetSSRFRecordsAfterID(lastID int64) ([]SSRFRecord, error) {
 
 func GetRMIRecordsAfterID(lastID int64) ([]RMIRecord, error) {
 	rows, err := DB.Query(`SELECT id, path, client_ip, ip_location, user_token, created_at
-		FROM rmi_records WHERE id > ? ORDER BY id ASC`, lastID)
+		FROM rmi_records WHERE id > ? ORDER BY id ASC LIMIT 512`, lastID)
 	if err != nil {
 		return nil, err
 	}
@@ -1272,7 +1350,7 @@ func GetRMIRecordsAfterID(lastID int64) ([]RMIRecord, error) {
 
 func GetLDAPRecordsAfterID(lastID int64) ([]LDAPRecord, error) {
 	rows, err := DB.Query(`SELECT id, base_object, filter, attributes, client_ip, ip_location, user_token, created_at
-		FROM ldap_records WHERE id > ? ORDER BY id ASC`, lastID)
+		FROM ldap_records WHERE id > ? ORDER BY id ASC LIMIT 512`, lastID)
 	if err != nil {
 		return nil, err
 	}

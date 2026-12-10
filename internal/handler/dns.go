@@ -15,7 +15,7 @@ func GetDnsData(c *gin.Context) {
 	
 	if subdomain != "" {
 		// 如果指定了子域名参数，从数据库查询匹配的记录
-		records, err := database.GetDnsRecordsBySubdomain(subdomain)
+		records, err := database.GetDnsRecordsBySubdomain(c.Request.Context(), subdomain)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, Response{
 				Code: http.StatusInternalServerError,

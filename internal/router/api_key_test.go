@@ -72,4 +72,24 @@ func TestDNSRecordAPIUsesOnlyAPIKey(t *testing.T) {
 	if unauthorized.Code != http.StatusUnauthorized {
 		t.Fatalf("missing API key status=%d, want 401", unauthorized.Code)
 	}
+
+	invalidRequest := httptest.NewRequest(http.MethodGet, "/api/v1/dns-records?domain=example.com", nil)
+	invalidRequest.Header.Set("X-API-Key", "wrong-key")
+	invalid := httptest.NewRecorder()
+	router.ServeHTTP(invalid, invalidRequest)
+	if invalid.Code != http.StatusUnauthorized {
+		t.Fatalf("invalid API key status=%d, want 401", invalid.Code)
+	}
+
+	// A database outage must not tell callers to replace their valid API key.
+	if err := testDB.Close(); err != nil {
+		t.Fatal(err)
+	}
+	unavailableRequest := httptest.NewRequest(http.MethodGet, "/api/v1/dns-records?domain=example.com", nil)
+	unavailableRequest.Header.Set("X-API-Key", plainKey)
+	unavailable := httptest.NewRecorder()
+	router.ServeHTTP(unavailable, unavailableRequest)
+	if unavailable.Code != http.StatusServiceUnavailable || unavailable.Header().Get("Retry-After") != "1" || !strings.Contains(unavailable.Body.String(), "temporarily unavailable") {
+		t.Fatalf("database outage status=%d body=%s", unavailable.Code, unavailable.Body.String())
+	}
 }
