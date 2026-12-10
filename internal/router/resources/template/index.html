@@ -4,17 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DNSLog - 跳转中...</title>
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #ffffff; color: #333; }
-        .wrap { max-width: 640px; margin: 12vh auto; text-align: center; }
-        .card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 28px; box-shadow: 0 6px 20px rgba(0,0,0,0.06); }
-        .title { font-size: 22px; color: #2d3748; margin-bottom: 8px; }
-        .desc { color: #718096; font-size: 14px; }
-    </style>
+    <script src="/js/theme.js"></script>
+    <link rel="stylesheet" href="/css/workbench.css">
 </head>
-<body>
+<body class="redirect-page">
     <div class="wrap">
-        <div class="card">
+        <div class="card glass-panel">
             <div class="title">正在跳转...</div>
             <div class="desc">如果没有自动跳转，请手动访问 <a href="/login">/login</a></div>
         </div>
@@ -125,7 +120,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>🔍 DNSLog</h1>
+            <h1>DNSLog</h1>
             <p>实时DNS查询记录监控系统</p>
         </div>
         
@@ -137,25 +132,25 @@
                         <option v-for="domain in availableDomains" :key="domain" :value="domain">{{ domain }}</option>
                     </select>
                     <button type="button" @click="showAdminPanel" class="btn btn-primary">
-                        ⚙️ 管理后台
+                        管理后台
                     </button>
                 </div>
                 
                 <div class="action-buttons">
                     <button type="button" @click="GetDomain" class="btn btn-success">
-                        🔄 刷新记录
+                        刷新记录
                     </button>
                     <button type="button" @click="GenPayload" class="btn btn-secondary">
-                        📋 生成随机子域名
+                        生成随机子域名
                     </button>
                     <button type="button" @click="Clean" class="btn btn-danger">
-                        🗑️ 清空记录
+                        清空记录
                     </button>
                 </div>
             </div>
             
             <div v-if="randDomain !== ''" class="payload-section">
-                <h3>🎯 测试载荷</h3>
+                <h3>测试载荷</h3>
                 <div class="domain-display">{{ randDomain }}</div>
                 <div v-for="(item, key) in payload" :key="key" class="payload-item">
                     <strong>{{ key }}:</strong>
@@ -164,7 +159,7 @@
             </div>
             
             <div class="records-section">
-                <h2>📊 DNS查询记录</h2>
+                <h2>DNS查询记录</h2>
                 <div class="table-container">
                     <table class="modern-table">
                         <thead>
@@ -179,7 +174,7 @@
                         <tbody>
                             <tr v-if="DnsData === '' || DnsData.length === 0">
                                 <td colspan="5" class="no-data">
-                                    <i>📭</i>
+
                                     暂无DNS查询记录
                                 </td>
                             </tr>
@@ -197,7 +192,7 @@
         </div>
         
         <div class="footer">
-            <p>© 2024 DNSLog - 专业的DNS查询监控工具</p>
+            <p>DNSLog-GO</p>
         </div>
     </div>
 </div>

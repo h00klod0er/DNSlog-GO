@@ -460,7 +460,7 @@ func main() {
 	if err := auth.InitJWTSecret(); err != nil {
 		logger.Logger.Panic("Failed to initialize JWT secret", zap.Error(err))
 	}
-	logger.Logger.Info("JWT secret initialized", zap.String("secret_hex", auth.GetJWTSecretHex()[:16]+"..."))
+	logger.Logger.Info("JWT secret initialized")
 
 	// 初始化数据库
 	if err := database.InitDatabase(); err != nil {

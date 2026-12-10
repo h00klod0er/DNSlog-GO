@@ -15,8 +15,8 @@ import (
 //go:embed resources/template/*.html
 var tmplFS embed.FS
 
-//go:embed resources/js/*.js
-var jsFS embed.FS
+//go:embed resources/js/*.js resources/css/*.css
+var staticFS embed.FS
 
 func SetupRouter() *gin.Engine {
 	r := gin.New()
@@ -27,8 +27,10 @@ func SetupRouter() *gin.Engine {
 		tmpl := template.Must(template.New("").Delims("[[", "]]").ParseFS(tmplFS, "resources/template/*.html"))
 		r.SetHTMLTemplate(tmpl)
 		// 修改静态文件服务配置，使用子文件系统
-		jsFiles, _ := fs.Sub(jsFS, "resources/js")
+		jsFiles, _ := fs.Sub(staticFS, "resources/js")
 		r.StaticFS("/js", http.FS(jsFiles))
+		cssFiles, _ := fs.Sub(staticFS, "resources/css")
+		r.StaticFS("/css", http.FS(cssFiles))
 
 		// 登录页面 - 需要BA认证保护
 		r.GET("/login", middleware.BasicAuthForHTML(), func(c *gin.Context) {

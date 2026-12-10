@@ -4,174 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DNSLog - 管理系统登录</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background: #ffffff;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #333;
-        }
-
-        .login-container {
-            background: #ffffff;
-            padding: 3rem 2.5rem;
-            border-radius: 16px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-            width: 100%;
-            max-width: 420px;
-            border: 1px solid #f0f0f0;
-        }
-
-        .login-header {
-            text-align: center;
-            margin-bottom: 2.5rem;
-        }
-
-        .login-header .logo {
-            font-size: 3rem;
-            margin-bottom: 1rem;
-        }
-
-        .login-header h1 {
-            color: #2d3748;
-            font-size: 1.75rem;
-            font-weight: 600;
-            margin-bottom: 0.5rem;
-        }
-
-        .login-header p {
-            color: #718096;
-            font-size: 0.95rem;
-            line-height: 1.5;
-        }
-
-        .form-group {
-            margin-bottom: 1.5rem;
-        }
-
-        .form-group label {
-            display: block;
-            margin-bottom: 0.5rem;
-            color: #4a5568;
-            font-weight: 500;
-            font-size: 0.9rem;
-        }
-
-        .form-group input {
-            width: 100%;
-            padding: 0.875rem 1rem;
-            border: 2px solid #e2e8f0;
-            border-radius: 8px;
-            font-size: 1rem;
-            transition: all 0.3s ease;
-            background: #ffffff;
-        }
-
-        .form-group input:focus {
-            outline: none;
-            border-color: #4299e1;
-            box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.1);
-        }
-
-        .form-group input::placeholder {
-            color: #a0aec0;
-        }
-
-        .login-btn {
-            width: 100%;
-            padding: 0.875rem;
-            background: #4299e1;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-size: 1rem;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            margin-top: 0.5rem;
-        }
-
-        .login-btn:hover {
-            background: #3182ce;
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(66, 153, 225, 0.3);
-        }
-
-        .login-btn:active {
-            transform: translateY(0);
-        }
-
-        .login-btn:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-            transform: none;
-            box-shadow: none;
-        }
-
-        .error-message {
-            background: #fed7d7;
-            color: #c53030;
-            padding: 0.75rem 1rem;
-            border-radius: 8px;
-            margin-bottom: 1rem;
-            display: none;
-        }
-
-        .success-message {
-            background: #c6f6d5;
-            color: #22543d;
-            padding: 0.75rem 1rem;
-            border-radius: 8px;
-            margin-bottom: 1rem;
-            display: none;
-            border: 1px solid #9ae6b4;
-        }
-
-        .loading {
-            display: inline-block;
-            width: 18px;
-            height: 18px;
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            border-radius: 50%;
-            border-top-color: #ffffff;
-            animation: spin 1s linear infinite;
-            margin-left: 0.5rem;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-
-        .footer {
-            text-align: center;
-            margin-top: 2rem;
-            color: #a0aec0;
-            font-size: 0.85rem;
-        }
-
-        @media (max-width: 480px) {
-            .login-container {
-                margin: 1rem;
-                padding: 2rem 1.5rem;
-            }
-        }
-    </style>
+    <script src="/js/theme.js"></script>
+    <link rel="stylesheet" href="/css/workbench.css">
 </head>
-<body>
-    <div class="login-container">
+<body class="login-page">
+    [[template "ui-icons" .]]
+    <div class="login-container glass-panel">
         <div class="login-header">
-            <div class="logo">🔐</div>
-            <h1>DNSLog 管理系统</h1>
-            <p>安全登录到您的DNS日志管理平台</p>
+            <div class="brand">[[template "ui-icon" "radio"]]<span>DNSLog-GO</span></div>
+            <h1>登录管理后台</h1>
         </div>
 
         <div id="errorMessage" class="error-message"></div>
@@ -180,22 +21,27 @@
         <form id="loginForm">
             <div class="form-group">
                 <label for="username">用户名</label>
-                <input type="text" id="username" name="username" placeholder="请输入用户名" required value="admin">
+                <input type="text" id="username" name="username" placeholder="请输入用户名" autocomplete="username" required>
             </div>
 
             <div class="form-group">
                 <label for="password">密码</label>
-                <input type="password" id="password" name="password" placeholder="请输入密码" required>
+                <input type="password" id="password" name="password" autocomplete="current-password" placeholder="请输入密码" required>
             </div>
 
             <button type="submit" class="login-btn" id="loginBtn">
-                <span id="btnText">登录系统</span>
+                <span id="btnText">登录</span>
                 <span id="btnLoading" class="loading" style="display: none;"></span>
             </button>
         </form>
 
-        <div class="footer">
-            <p>DNSLog 管理系统 © 2024</p>
+        <div class="appearance-control">
+            <label for="workbench-appearance">主题</label>
+            <select id="workbench-appearance" data-theme-control>
+                <option value="system">跟随系统</option>
+                <option value="light">浅色</option>
+                <option value="dark">深色</option>
+            </select>
         </div>
     </div>
 

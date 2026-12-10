@@ -1,0 +1,32 @@
+Http:
+  host: 0.0.0.0
+  port: 8010
+  consoleDisable: false
+
+Https:
+  enable: false
+
+# 复制为 config.yaml 后填写，仅保存在本地。
+Admin:
+  username: ""
+  password: ""
+
+# 启用时填写本地网关凭据。
+BasicAuth:
+  enable: false
+  username: ""
+  password: ""
+
+Dns:
+  ARecord:
+    www: 127.0.0.1
+  # 可为每个域名指定权威 NS 主机名。
+  # nameServers:
+  #   logs.example.com:
+  #     - ns1.example.net
+
+MultiProtocol:
+  enable: true
+  ssrfPort: 8001
+  rmiPort: 1099
+  ldapPort: 389

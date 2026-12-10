@@ -2,6 +2,9 @@
 .github
 .idea
 .vscode
+config.yaml
+.env
+.env.*
 build
 data
 dnslog.db

@@ -2,7 +2,6 @@ package auth
 
 import (
 	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"time"
 
@@ -89,14 +88,6 @@ func ValidateJWT(tokenString string) (string, error) {
 	}
 
 	return "", ErrInvalidToken
-}
-
-// GetJWTSecretHex 获取JWT密钥的十六进制表示（用于调试）
-func GetJWTSecretHex() string {
-	if len(jwtSecret) == 0 {
-		return ""
-	}
-	return hex.EncodeToString(jwtSecret)
 }
 
 // RefreshJWT 刷新JWT token（允许在过期后一小时内刷新）

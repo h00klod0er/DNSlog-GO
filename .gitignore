@@ -5,6 +5,7 @@
 Thumbs.db
 
 # Local environment and secrets
+/config.yaml
 .env
 .env.*
 !.env.example

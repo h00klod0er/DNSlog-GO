@@ -6,7 +6,7 @@ RUN GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-w -s" -o
 FROM alpine AS runner
 WORKDIR /DNSlog-GO
 COPY --from=builder /DNSlog-GO/main .
-COPY --from=builder /DNSlog-GO/config.yaml .
+COPY --from=builder /DNSlog-GO/config.example.yaml .
 RUN apk add --no-cache tzdata \
     && cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime  \
     && echo Asia/Shanghai > /etc/timezone \
